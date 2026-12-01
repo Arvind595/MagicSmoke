@@ -1,3 +1,5 @@
+import { formatVersion } from './release-version.js';
+
 const checkInterval = 15 * 60 * 1000;
 const updateSessionKey = 'magicsmoke.update-from';
 
@@ -42,6 +44,7 @@ async function prepareUpdate(manager, registration, version) {
 export function connectUpdates(notify) {
   const byId = id => document.getElementById(id);
   const version = Number(document.querySelector('meta[name="magicsmoke-release"]').content);
+  const label = `v${formatVersion(version)}`;
   const highlights = JSON.parse(byId('release-notes').textContent);
   const status = byId('connection');
   const checkButton = byId('check-update');
@@ -56,14 +59,14 @@ export function connectUpdates(notify) {
   let pendingCheck;
   let nextRelease = null;
 
-  byId('app-version').textContent = `v${version}`;
-  byId('about-version').textContent = `v${version}`;
+  byId('app-version').textContent = label;
+  byId('about-version').textContent = label;
 
   function showNotes(previous) {
     const transition = byId('release-transition');
     transition.hidden = previous == null;
-    if (previous != null) transition.textContent = `Updated from v${previous} to v${version}`;
-    byId('release-title').textContent = `What’s new in v${version}`;
+    if (previous != null) transition.textContent = `Updated from v${formatVersion(previous)} to ${label}`;
+    byId('release-title').textContent = `What’s new in ${label}`;
     byId('release-highlights').replaceChildren(...highlights.map(text => {
       const item = document.createElement('li');
       item.textContent = text;
@@ -74,7 +77,7 @@ export function connectUpdates(notify) {
   byId('open-release-notes').addEventListener('click', () => showNotes());
   try {
     const pending = JSON.parse(sessionStorage.getItem(updateSessionKey));
-    if (Number.isSafeInteger(pending?.from) && pending.from < version && version >= pending.to) {
+    if (Number.isSafeInteger(pending?.from) && pending.from > 0 && pending.from < version && version >= pending.to) {
       sessionStorage.removeItem(updateSessionKey);
       showNotes(pending.from);
     }
@@ -107,7 +110,7 @@ export function connectUpdates(notify) {
       display('online', 'Connected');
       if (published > version) {
         nextRelease = published;
-        byId('update-message').textContent = `MagicSmoke v${published} is available.`;
+        byId('update-message').textContent = `MagicSmoke v${formatVersion(published)} is available.`;
       } else {
         nextRelease = null;
         if (manual) notify('MagicSmoke is up to date.');

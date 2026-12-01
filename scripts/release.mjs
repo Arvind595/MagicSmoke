@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { formatVersion } from '../release-version.js';
 
 const check = process.argv.includes('--check');
 const root = new URL('../', import.meta.url);
@@ -11,8 +12,9 @@ if (!Number.isSafeInteger(version) || version < 1 || !Array.isArray(highlights) 
     highlights.some(note => typeof note !== 'string' || !note.trim())) {
   throw new Error('release.json requires a positive integer version and at least one release highlight.');
 }
+const displayVersion = formatVersion(version);
 
-const assets = ['./app.js', './updates.js', './voltage-divider.js', './style.css', './manifest.webmanifest'];
+const assets = ['./app.js', './updates.js', './release-version.js', './voltage-divider.js', './style.css', './manifest.webmanifest'];
 for (const dir of ['icons', 'fonts']) {
   for (const name of await readdir(location(`${dir}/`))) assets.push(`./${dir}/${name}`);
 }
@@ -43,14 +45,14 @@ for (const asset of assets) {
 const worker = await read('sw.js');
 const template = /\/\/ BEGIN GENERATED RELEASE\n[\s\S]*?\/\/ END GENERATED RELEASE/;
 const cacheRevision = hash(worker.replace(template, '') + JSON.stringify(offline)).slice(0, 12);
-const workerOutput = replaceRequired(worker, template, () => `// BEGIN GENERATED RELEASE\nconst RELEASE = ${version};\nconst CACHE_REVISION = '${cacheRevision}';\nconst OFFLINE_FILES = ${JSON.stringify(offline, null, 2)};\n// END GENERATED RELEASE`);
-const versionOutput = JSON.stringify({ version }) + '\n';
+const workerOutput = replaceRequired(worker, template, () => `// BEGIN GENERATED RELEASE\nconst RELEASE = ${version};\nconst DISPLAY_VERSION = '${displayVersion}';\nconst CACHE_REVISION = '${cacheRevision}';\nconst OFFLINE_FILES = ${JSON.stringify(offline, null, 2)};\n// END GENERATED RELEASE`);
+const versionOutput = JSON.stringify({ version, displayVersion }) + '\n';
 const files = { ...offline, './version.json': hash(versionOutput), './sw.js': hash(workerOutput) };
 const outputs = {
   'index.html': html,
   'sw.js': workerOutput,
   'version.json': versionOutput,
-  'deployment-manifest.json': JSON.stringify({ version, cacheRevision, files }, null, 2) + '\n',
+  'deployment-manifest.json': JSON.stringify({ version, displayVersion, cacheRevision, files }, null, 2) + '\n',
 };
 
 for (const [file, content] of Object.entries(outputs)) {
@@ -63,4 +65,4 @@ for (const [file, content] of Object.entries(outputs)) {
     await writeFile(location(file), content);
   }
 }
-if (!process.exitCode) console.log(`MagicSmoke v${version} ${check ? 'verified' : 'synced'} (${cacheRevision}).`);
+if (!process.exitCode) console.log(`MagicSmoke v${displayVersion} ${check ? 'verified' : 'synced'} (${cacheRevision}).`);

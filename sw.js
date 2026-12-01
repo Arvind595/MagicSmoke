@@ -1,6 +1,7 @@
 // BEGIN GENERATED RELEASE
 const RELEASE = 2;
-const CACHE_REVISION = '394dcc8f2276';
+const DISPLAY_VERSION = '0.2';
+const CACHE_REVISION = '4bef4b7f63b4';
 const OFFLINE_FILES = {
   "./index.html": "27f22969956f4f6b06e32b825be353b8fe37aef308a02634428091f79c60111f",
   "./app.js?v=32e632592192": "32e632592192ca6a4510f5636064631d183fb1c83f7c2b486f72427b9869fba4",
@@ -12,8 +13,9 @@ const OFFLINE_FILES = {
   "./icons/icon.svg?v=0744a622a367": "0744a622a3673af7ee50262ebb6b5a1f22e6ffbddb1b6f7de3d11f03f7475c22",
   "./icons/maskable-512.png": "0d0e3ea4811ac78b7f5034ca9585ceac93e148dfae375833b1904061a36982ad",
   "./manifest.webmanifest?v=76bcc912cb78": "76bcc912cb780215f9f2d8e35106b6eb87cfb3ea3ba276939a460a4464742723",
+  "./release-version.js": "5870491024d198fac6ec23c486de4e8c20243ce3a6326bf02c7dc2ac744e1054",
   "./style.css?v=10bce8e1a1e0": "10bce8e1a1e012a29d99495e84a95cee6612344ae87b185c2ee7648e4bc5c037",
-  "./updates.js": "3cfc4e041a193d0c48a1fc7ce349c321933f867ae123900dd90bcc0ae533c27b",
+  "./updates.js": "f1fb224aeb5a10596d72b5c3e6ec8e7739ad9829b9f542005ff5d826f2eaf51d",
   "./voltage-divider.js": "b41e262088670576706198fb8a5588c1c2059e426f10ea563e563432542f85ed"
 };
 // END GENERATED RELEASE
@@ -31,7 +33,7 @@ async function fetchVerified(url, expectedHash) {
   const bytes = await response.clone().arrayBuffer();
   const hash = await crypto.subtle.digest('SHA-256', bytes);
   const hex = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
-  if (hex !== expectedHash) throw new Error(`Release v${RELEASE} asset does not match: ${url}`);
+  if (hex !== expectedHash) throw new Error(`Release v${DISPLAY_VERSION} asset does not match: ${url}`);
   return response;
 }
 
