@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "cacheRevision": "394dcc8f2276",
+  "files": {
+    "./index.html": "27f22969956f4f6b06e32b825be353b8fe37aef308a02634428091f79c60111f",
+    "./app.js?v=32e632592192": "32e632592192ca6a4510f5636064631d183fb1c83f7c2b486f72427b9869fba4",
+    "./fonts/Manrope-OFL.txt": "d6a309fcfb963d329a93baf9df66fa5f3c23a4be2b5f67edf24d6cafecde12ac",
+    "./fonts/manrope-bold.woff": "e1b399faea74a8beb08b73e8a1406f9432469cf96cfee8370555eac3e35e9df1",
+    "./fonts/manrope-regular.woff": "8b5f66289a1931669e8b6e4ef92745d568d3ee65eedea3ea6b79b696d39bf037",
+    "./icons/icon-192.png?v=1ea812081ca0": "1ea812081ca071f6b3109b3ac214deb120de83c6270be9adca5105d23d91031c",
+    "./icons/icon-512.png": "528aacc6d8ce963c9d6a59f85256d05770c83eb832fefa82997df3075cbe3bcc",
+    "./icons/icon.svg?v=0744a622a367": "0744a622a3673af7ee50262ebb6b5a1f22e6ffbddb1b6f7de3d11f03f7475c22",
+    "./icons/maskable-512.png": "0d0e3ea4811ac78b7f5034ca9585ceac93e148dfae375833b1904061a36982ad",
+    "./manifest.webmanifest?v=76bcc912cb78": "76bcc912cb780215f9f2d8e35106b6eb87cfb3ea3ba276939a460a4464742723",
+    "./style.css?v=10bce8e1a1e0": "10bce8e1a1e012a29d99495e84a95cee6612344ae87b185c2ee7648e4bc5c037",
+    "./updates.js": "3cfc4e041a193d0c48a1fc7ce349c321933f867ae123900dd90bcc0ae533c27b",
+    "./voltage-divider.js": "b41e262088670576706198fb8a5588c1c2059e426f10ea563e563432542f85ed",
+    "./version.json": "aab41f219a4fbdfdfc305d8b58700f569a96ed6112a6b62a95a7929dc3da3471",
+    "./sw.js": "0c06f5794a791e2380aa020e66c3beaabe3374eef066a11d624f342327946c59"
+  }
+}

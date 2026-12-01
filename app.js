@@ -1,4 +1,5 @@
 import { calculateDivider, formatQuantity, parseNumber, resistanceUnits } from './voltage-divider.js';
+import { connectUpdates } from './updates.js';
 
 const $ = id => document.getElementById(id);
 const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -198,7 +199,7 @@ $('copy').addEventListener('click', async () => {
   } catch {
     const field = document.createElement('textarea');
     field.value = copyText;
-    field.style.cssText = 'position:fixed;left:0;top:0;opacity:0;pointer-events:none';
+    field.className = 'copy-buffer';
     field.readOnly = true;
     document.body.append(field);
     field.select();
@@ -212,16 +213,14 @@ $('copy').addEventListener('click', async () => {
 
 const catalog = $('catalog');
 const query = $('catalog-query');
-const categories = new Set(calculators.map(item => item.category));
-$('calculator-nav').innerHTML = [...categories].map(category => `
-  <section class="nav-category"><h2>${category}</h2>${calculators.filter(item => item.category === category).map(item =>
-    `<a class="nav-item" href="${item.href}"${item.href === '#main' ? ' aria-current="page"' : ''}>${icon(item.icon)}<span>${item.name}</span><svg class="icon nav-chevron" aria-hidden="true"><use href="#i-arrow"/></svg></a>`).join('')}</section>`).join('');
 
 function updateCatalog() {
   const terms = query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const matches = calculators.filter(item => terms.every(term => `${item.name} ${item.category} ${item.keywords}`.toLowerCase().includes(term)));
-  $('catalog-results').innerHTML = matches.length ? matches.map(item =>
-    `<a class="catalog-result" href="${item.href}">${icon(item.icon)}<span>${item.name}<small>${item.category}</small></span></a>`).join('') : '<p>No calculators match your search.</p>';
+  const categories = new Set(matches.map(item => item.category));
+  $('catalog-results').innerHTML = matches.length ? [...categories].map(category =>
+    `<section><h3>${category}</h3>${matches.filter(item => item.category === category).map(item =>
+      `<a class="catalog-result" href="${item.href}">${icon(item.icon)}<span>${item.name}</span></a>`).join('')}</section>`).join('') : '<p>No calculators match your search.</p>';
 }
 
 function openCatalog() {
@@ -253,29 +252,48 @@ document.querySelector('.reference-link').addEventListener('click', revealRefere
 window.addEventListener('hashchange', () => { if (location.hash === '#reference') revealReference(); });
 if (location.hash === '#reference') revealReference();
 
+const settings = $('settings-dialog');
+const themeSelect = $('theme-select');
+const deviceTheme = matchMedia('(prefers-color-scheme: dark)');
+const themeKey = 'magicsmoke.theme';
+try {
+  const savedTheme = localStorage.getItem(themeKey);
+  if (['light', 'dark', 'system'].includes(savedTheme)) themeSelect.value = savedTheme;
+} catch { /* The default theme still works with storage disabled. */ }
+
+function applyTheme() {
+  const dark = themeSelect.value === 'dark' || (themeSelect.value === 'system' && deviceTheme.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#17172a' : '#f7f7ff';
+}
+applyTheme();
+deviceTheme.addEventListener('change', applyTheme);
+themeSelect.addEventListener('change', () => {
+  applyTheme();
+  try { localStorage.setItem(themeKey, themeSelect.value); } catch { /* Browser storage may be disabled. */ }
+});
+$('open-settings').addEventListener('click', () => settings.showModal());
+
 let installPrompt;
-const installButtons = document.querySelectorAll('[data-install]');
+const installButton = document.querySelector('[data-install]');
+const installDialog = $('install-dialog');
 window.addEventListener('beforeinstallprompt', event => {
   event.preventDefault();
   installPrompt = event;
 });
-function hideInstallButtons() { installButtons.forEach(button => { button.hidden = true; }); }
-window.addEventListener('appinstalled', () => { installPrompt = null; hideInstallButtons(); });
-if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) hideInstallButtons();
+window.addEventListener('appinstalled', () => { installPrompt = null; $('install-row').hidden = true; });
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('install-row').hidden = true;
 
-installButtons.forEach(button => button.addEventListener('click', async () => {
+installButton.addEventListener('click', async () => {
   if (installPrompt) {
     const prompt = installPrompt;
     installPrompt = null;
     try { await prompt.prompt(); return; } catch { /* Show the browser instructions. */ }
   }
   $('install-help').innerHTML = '<p><strong>Desktop and Android</strong> · Open the browser menu and look for Install app or Add to Home screen.</p><p><strong>iPhone and iPad</strong> · Open in Safari, tap Share, then choose Add to Home Screen.</p>';
-  $('install-dialog').showModal();
-}));
-
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(error => console.warn('Offline setup failed', error)));
-}
+  installDialog.showModal();
+});
 
 syncForm();
 render();
+connectUpdates(announce);

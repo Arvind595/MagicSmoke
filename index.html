@@ -1,15 +1,18 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#121619">
+  <meta name="theme-color" content="#f7f7ff">
+  <meta name="magicsmoke-release" content="2">
   <meta name="description" content="MagicSmoke is an electronics calculator workspace. Calculate two- and three-resistor voltage dividers with any reference voltage.">
-  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.js"></script>
+  <link rel="icon" href="./icons/icon.svg?v=0744a622a367" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png?v=1ea812081ca0">
+  <link rel="manifest" href="./manifest.webmanifest?v=76bcc912cb78">
+  <link rel="stylesheet" href="./style.css?v=10bce8e1a1e0">
+  <script id="release-notes" type="application/json">["MagicSmoke adopts Punchly’s light and Midnight palettes, Manrope typography, and mobile navigation dock.","Settings adds appearance preferences, app installation, and release notes.","MagicSmoke checks for new releases in the background and lets you choose when to reload."]</script>
+  <script type="module" src="./app.js?v=32e632592192"></script>
   <title>Voltage Divider · MagicSmoke</title>
 </head>
 <body>
@@ -17,7 +20,6 @@
     <symbol id="i-brand" viewBox="0 0 24 24"><path d="M3 12h4l2.4-5 4.6 10 2.4-5H21"/><circle cx="3" cy="12" r=".8"/><circle cx="21" cy="12" r=".8"/></symbol>
     <symbol id="i-divider" viewBox="0 0 24 24"><path d="M9 2v3m0 6v3m0 6v2M7 5h4v6H7zm0 9h4v6H7zm2-2h10"/><circle cx="19" cy="12" r="1.35"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4 4"/></symbol>
-    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4h13v16H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2m12 12H6a2 2 0 0 0-2 2m4-10h6m-6 4h6"/></symbol>
     <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9M13 4v6M7 14v6"/></symbol>
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2.1 6.5M4 5v6h6"/></symbol>
@@ -27,47 +29,40 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
     <symbol id="i-calculator" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2m4 0h2m-8 4h2m4 0h2"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M19 5l-1.4 1.4"/></symbol>
   </svg>
 
   <a class="skip" href="#main">Skip to calculator</a>
-  <header class="topbar">
-    <a class="brand" href="#main" aria-label="MagicSmoke home">
-      <span class="brand-icon"><svg class="icon"><use href="#i-brand"/></svg></span>
-      <span>MagicSmoke</span>
-    </a>
-    <div class="topbar-content">
-      <nav class="breadcrumbs" aria-label="Breadcrumb">
-        <button class="breadcrumb-button" type="button" data-catalog>Calculators</button>
-        <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
-        <span>DC fundamentals</span>
-      </nav>
-      <div class="top-actions">
-        <button class="quiet mobile-catalog" type="button" data-catalog aria-label="Find a calculator"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
-        <button class="quiet mobile-install" type="button" data-install aria-label="Install app"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></button>
-        <a class="quiet reference-link" href="#reference"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>Reference</span></a>
+  <div class="app-chrome">
+    <header class="topbar">
+      <div class="chrome-inner header-inner">
+        <a class="brand" href="#main" aria-label="MagicSmoke home">
+          <span class="brand-icon"><svg class="icon" aria-hidden="true"><use href="#i-brand"/></svg></span>
+          <span>MagicSmoke <small id="app-version" class="app-version"></small></span>
+        </a>
+        <span class="connection" id="connection" role="status" hidden></span>
+        <button type="button" class="quiet icon-only" id="check-update" aria-label="Check for updates" title="Check for updates"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg></button>
       </div>
-    </div>
-  </header>
-
-  <aside class="sidebar" aria-label="Calculator navigation">
-    <button class="search-trigger" type="button" data-catalog>
-      <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-      <span>Find a calculator</span><kbd>/</kbd>
-    </button>
-    <nav id="calculator-nav" class="calculator-nav" aria-label="Calculators"></nav>
-    <div class="sidebar-footer">
-      <button class="install-button" type="button" data-install>
-        <span class="install-icon"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span>
-        <span>Install app<small>Desktop &amp; mobile</small></span>
-      </button>
-    </div>
-  </aside>
+    </header>
+    <nav class="tab-dock" aria-label="Main navigation">
+      <div class="chrome-inner tab-nav">
+        <a class="tab-button" href="#main" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-divider"/></svg> Divider</a>
+        <button class="tab-button" type="button" data-catalog aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg> Calculators</button>
+        <a class="tab-button reference-link" href="#reference"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg> Reference</a>
+        <button class="tab-button" type="button" id="open-settings" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg> Settings</button>
+      </div>
+    </nav>
+    <aside class="update-bar" id="update-bar" aria-label="App update" hidden>
+      <div class="chrome-inner update-inner"><p id="update-message" role="status"></p><button class="secondary" id="apply-update" type="button">Reload</button></div>
+    </aside>
+  </div>
 
   <main class="workspace" id="main" tabindex="-1">
     <div class="workspace-inner">
       <header class="page-heading">
-        <span class="hero-icon"><svg class="icon" aria-hidden="true"><use href="#i-divider"/></svg></span>
-        <div><h1>Voltage divider</h1><p>Calculate tap voltages, current, and power in a series resistor network.</p></div>
+        <p class="eyebrow">DC fundamentals</p>
+        <h1>Voltage divider</h1>
+        <p>Calculate tap voltages, current, and power in a series resistor network.</p>
       </header>
 
       <div class="work-grid">
@@ -161,10 +156,33 @@
     <form method="dialog" class="dialog-header"><h2 id="catalog-title">Find a calculator</h2><button class="quiet icon-only" aria-label="Close calculator search"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form>
     <div class="dialog-body"><label class="catalog-search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="catalog-query" type="search" placeholder="Search calculators" aria-label="Search calculators" autocomplete="off"></label><div id="catalog-results"></div></div>
   </dialog>
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form method="dialog" class="dialog-header"><h2 id="settings-title">Settings</h2><button class="quiet icon-only" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form>
+    <div class="dialog-body settings-body">
+      <div class="setting-row">
+        <label for="theme-select">Appearance</label>
+        <select id="theme-select"><option value="light">Light</option><option value="dark">Midnight</option><option value="system">Match device</option></select>
+      </div>
+      <div class="setting-row" id="install-row">
+        <div><strong>Install MagicSmoke</strong><p>Open the calculator from your desktop or home screen.</p></div>
+        <button type="button" class="secondary" data-install><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Install</button>
+      </div>
+      <div class="setting-row">
+        <div><strong>About MagicSmoke <span id="about-version"></span></strong><p>Your calculator inputs are stored on this device.</p></div>
+        <button type="button" class="secondary" id="open-release-notes">What’s new</button>
+      </div>
+    </div>
+  </dialog>
   <dialog id="install-dialog" aria-labelledby="install-title">
     <form method="dialog" class="dialog-header"><h2 id="install-title">Install MagicSmoke</h2><button class="quiet icon-only" aria-label="Close install help"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form>
     <div class="dialog-body install-help" id="install-help"></div>
   </dialog>
+  <dialog id="release-dialog" aria-labelledby="release-title">
+    <form method="dialog" class="dialog-header"><h2 id="release-title">What’s new</h2><button class="quiet icon-only" aria-label="Close release notes"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form>
+    <div class="dialog-body"><p id="release-transition" hidden></p><ul id="release-highlights"></ul></div>
+    <form method="dialog" class="dialog-footer"><button class="primary">Continue</button></form>
+  </dialog>
+  <noscript><p class="no-script">Enable JavaScript to use the calculator.</p></noscript>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>
