@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121619">
+  <meta name="description" content="MagicSmoke is an electronics calculator workspace. Calculate two- and three-resistor voltage dividers with any reference voltage.">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+  <title>Voltage Divider · MagicSmoke</title>
+</head>
+<body>
+  <svg class="symbol-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-brand" viewBox="0 0 24 24"><path d="M3 12h4l2.4-5 4.6 10 2.4-5H21"/><circle cx="3" cy="12" r=".8"/><circle cx="21" cy="12" r=".8"/></symbol>
+    <symbol id="i-divider" viewBox="0 0 24 24"><path d="M9 2v3m0 6v3m0 6v2M7 5h4v6H7zm0 9h4v6H7zm2-2h10"/><circle cx="19" cy="12" r="1.35"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4 4"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4h13v16H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2m12 12H6a2 2 0 0 0-2 2m4-10h6m-6 4h6"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9M13 4v6M7 14v6"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2.1 6.5M4 5v6h6"/></symbol>
+    <symbol id="i-circuit" viewBox="0 0 24 24"><path d="M6 18V6h12M6 12h12v6"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M15 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-calculator" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2m4 0h2m-8 4h2m4 0h2"/></symbol>
+  </svg>
+
+  <a class="skip" href="#main">Skip to calculator</a>
+  <header class="topbar">
+    <a class="brand" href="#main" aria-label="MagicSmoke home">
+      <span class="brand-icon"><svg class="icon"><use href="#i-brand"/></svg></span>
+      <span>MagicSmoke</span>
+    </a>
+    <div class="topbar-content">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <button class="breadcrumb-button" type="button" data-catalog>Calculators</button>
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+        <span>DC fundamentals</span>
+      </nav>
+      <div class="top-actions">
+        <button class="quiet mobile-catalog" type="button" data-catalog aria-label="Find a calculator"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
+        <button class="quiet mobile-install" type="button" data-install aria-label="Install app"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></button>
+        <a class="quiet reference-link" href="#reference"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>Reference</span></a>
+      </div>
+    </div>
+  </header>
+
+  <aside class="sidebar" aria-label="Calculator navigation">
+    <button class="search-trigger" type="button" data-catalog>
+      <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+      <span>Find a calculator</span><kbd>/</kbd>
+    </button>
+    <nav id="calculator-nav" class="calculator-nav" aria-label="Calculators"></nav>
+    <div class="sidebar-footer">
+      <button class="install-button" type="button" data-install>
+        <span class="install-icon"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span>
+        <span>Install app<small>Desktop &amp; mobile</small></span>
+      </button>
+    </div>
+  </aside>
+
+  <main class="workspace" id="main" tabindex="-1">
+    <div class="workspace-inner">
+      <header class="page-heading">
+        <span class="hero-icon"><svg class="icon" aria-hidden="true"><use href="#i-divider"/></svg></span>
+        <div><h1>Voltage divider</h1><p>Calculate tap voltages, current, and power in a series resistor network.</p></div>
+      </header>
+
+      <div class="work-grid">
+        <section class="panel inputs" aria-labelledby="inputs-title">
+          <div class="panel-header">
+            <h2 id="inputs-title"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Inputs</h2>
+            <button type="button" class="quiet" id="reset"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>Reset</button>
+          </div>
+          <form id="divider-form" novalidate>
+            <div class="config-grid">
+              <fieldset class="setting">
+                <legend>Resistors</legend>
+                <div class="segments">
+                  <label><input type="radio" name="topology" value="2" checked><span>2 resistors</span></label>
+                  <label><input type="radio" name="topology" value="3"><span>3 resistors</span></label>
+                </div>
+              </fieldset>
+              <fieldset class="setting">
+                <legend>Lower rail</legend>
+                <div class="segments">
+                  <label><input type="radio" name="rail" value="ground" checked><span>Ground</span></label>
+                  <label><input type="radio" name="rail" value="custom"><span>Custom</span></label>
+                </div>
+              </fieldset>
+            </div>
+            <div class="input-grid">
+              <div class="field">
+                <label for="vin"><span class="net">V<sub>IN</sub></span> Input voltage</label>
+                <div class="control"><input id="vin" type="text" inputmode="text" enterkeyhint="next" value="12" autocomplete="off" spellcheck="false" aria-describedby="input-error"><span class="unit-fixed">V</span></div>
+              </div>
+              <div class="field">
+                <label for="vref"><span class="net">V<sub>REF</sub></span> Reference voltage</label>
+                <div class="control"><input id="vref" type="text" inputmode="text" enterkeyhint="next" value="0" autocomplete="off" spellcheck="false" aria-describedby="input-error" disabled><span class="unit-fixed">V</span></div>
+              </div>
+              <div class="field">
+                <label for="r1"><span class="net">R1</span> Top resistor</label>
+                <div class="control"><input id="r1" type="text" inputmode="decimal" enterkeyhint="next" value="10" autocomplete="off" aria-describedby="input-error"><select id="r1-unit" aria-label="R1 unit"><option value="ohm">Ω</option><option value="kohm" selected>kΩ</option><option value="mohm">MΩ</option></select></div>
+              </div>
+              <div class="field">
+                <label for="r2"><span class="net">R2</span> <span id="r2-role">Bottom resistor</span></label>
+                <div class="control"><input id="r2" type="text" inputmode="decimal" enterkeyhint="next" value="4.7" autocomplete="off" aria-describedby="input-error"><select id="r2-unit" aria-label="R2 unit"><option value="ohm">Ω</option><option value="kohm" selected>kΩ</option><option value="mohm">MΩ</option></select></div>
+              </div>
+              <div class="field" id="r3-field" hidden>
+                <label for="r3"><span class="net">R3</span> Bottom resistor</label>
+                <div class="control"><input id="r3" type="text" inputmode="decimal" enterkeyhint="done" value="2.2" autocomplete="off" aria-describedby="input-error"><select id="r3-unit" aria-label="R3 unit"><option value="ohm">Ω</option><option value="kohm" selected>kΩ</option><option value="mohm">MΩ</option></select></div>
+              </div>
+            </div>
+            <p class="input-error" id="input-error" aria-live="polite" hidden></p>
+          </form>
+        </section>
+
+        <section class="panel results" aria-labelledby="results-title">
+          <div class="panel-header">
+            <h2 id="results-title"><svg class="icon" aria-hidden="true"><use href="#i-calculator"/></svg>Results</h2>
+            <button type="button" class="quiet" id="copy"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>Copy results</button>
+          </div>
+          <div id="result-grid" class="result-grid" aria-live="polite" aria-atomic="true"></div>
+        </section>
+
+        <section class="panel schematic" aria-labelledby="schematic-title">
+          <div class="panel-header">
+            <h2 id="schematic-title"><svg class="icon" aria-hidden="true"><use href="#i-circuit"/></svg>Circuit schematic</h2>
+            <span class="chip" id="schematic-variant">2 resistors</span>
+          </div>
+          <div class="diagram-grid">
+            <svg id="diagram" viewBox="0 0 400 255" role="img" aria-label="Voltage divider schematic"></svg>
+          </div>
+          <div class="schematic-footer"><span class="legend-dot"></span><span id="tap-legend">Output tap</span><span class="assumption">Ideal · No load</span></div>
+        </section>
+      </div>
+
+      <details class="panel reference" id="reference">
+        <summary><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>Formulas &amp; calculation details</span><svg class="icon reference-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+        <div class="reference-body">
+          <p>Each tap voltage is relative to 0 V. Use the sum of the resistors below that tap for R<sub>BELOW</sub>.</p>
+          <div class="equations">
+            <code>R<sub>TOTAL</sub> = ΣR</code>
+            <code>I = (V<sub>IN</sub> − V<sub>REF</sub>) / R<sub>TOTAL</sub></code>
+            <code>V<sub>TAP</sub> = V<sub>REF</sub> + I × R<sub>BELOW</sub></code>
+            <code>P = I² × R<sub>TOTAL</sub></code>
+          </div>
+          <p>The divider ratio is R<sub>BELOW</sub> / R<sub>TOTAL</sub>. It scales the signed rail-to-rail voltage before adding V<sub>REF</sub>. Positive current flows from V<sub>IN</sub> toward V<sub>REF</sub>.</p>
+          <p>The table assumes the taps are open circuit. A connected load changes the voltage and current.</p>
+          <table class="resistor-table" id="resistor-table"><caption>Resistor voltage drop and power</caption><thead><tr><th scope="col">Resistor</th><th scope="col">Drop, top to bottom</th><th scope="col">Power</th></tr></thead><tbody></tbody></table>
+        </div>
+      </details>
+    </div>
+  </main>
+
+  <dialog id="catalog" aria-labelledby="catalog-title">
+    <form method="dialog" class="dialog-header"><h2 id="catalog-title">Find a calculator</h2><button class="quiet icon-only" aria-label="Close calculator search"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form>
+    <div class="dialog-body"><label class="catalog-search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="catalog-query" type="search" placeholder="Search calculators" aria-label="Search calculators" autocomplete="off"></label><div id="catalog-results"></div></div>
+  </dialog>
+  <dialog id="install-dialog" aria-labelledby="install-title">
+    <form method="dialog" class="dialog-header"><h2 id="install-title">Install MagicSmoke</h2><button class="quiet icon-only" aria-label="Close install help"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form>
+    <div class="dialog-body install-help" id="install-help"></div>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
