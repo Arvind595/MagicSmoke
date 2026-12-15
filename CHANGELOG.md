@@ -1,5 +1,10 @@
 # MagicSmoke changelog
 
+## v0.3
+
+- Restored the original calculator layout and added 19 Punchly themes.
+- Moved release information and manual update checks into Reference.
+
 ## v0.2
 
 - Adopted Punchly’s Light and Midnight palettes, Manrope typography, gradient result cards, and mobile navigation dock.

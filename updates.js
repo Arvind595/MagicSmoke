@@ -59,7 +59,6 @@ export function connectUpdates(notify) {
   let pendingCheck;
   let nextRelease = null;
 
-  byId('app-version').textContent = label;
   byId('about-version').textContent = label;
 
   function showNotes(previous) {
@@ -81,7 +80,7 @@ export function connectUpdates(notify) {
       sessionStorage.removeItem(updateSessionKey);
       showNotes(pending.from);
     }
-  } catch { /* Release notes remain available in Settings. */ }
+  } catch { /* Release notes remain available under Reference. */ }
 
   function display(state, text) {
     status.dataset.state = state;

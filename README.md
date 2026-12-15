@@ -2,7 +2,7 @@
 
 MagicSmoke is an installable electronics calculator for desktop and mobile browsers. Its first calculator covers two- and three-resistor series voltage dividers with a grounded or custom lower rail, including a negative voltage. It shows both taps for a three-resistor chain, signed current, resistance, total and per-resistor power, and an updating schematic. All calculations assume ideal resistors and open-circuit taps.
 
-In **Settings**, you can choose Light, Midnight, or Match device, install the app, and read the current release notes. Inputs and appearance preferences are stored in the browser. The calculator works offline after its first complete online load in a browser that supports service workers.
+Use the palette icon to choose a Punchly theme or match your device. Open Reference for release notes and update checks. Inputs and appearance preferences are stored in the browser. The calculator works offline after its first complete online load in a browser that supports service workers.
 
 ## Preview locally
 
@@ -14,7 +14,7 @@ python -m http.server 8000
 
 ## Publish on GitHub Pages
 
-Open [repository Pages settings](https://github.com/Arvind595/MagicSmoke/settings/pages) and set **Deploy from a branch** to **main** and **/ (root)**. After pushing a release and seeing a successful deployment, open [MagicSmoke](https://arvind595.github.io/MagicSmoke/). Compare the version in the header with `displayVersion` in `version.json`.
+Open [repository Pages settings](https://github.com/Arvind595/MagicSmoke/settings/pages) and set **Deploy from a branch** to **main** and **/ (root)**. After pushing a release and seeing a successful deployment, open [MagicSmoke](https://arvind595.github.io/MagicSmoke/). Compare the version under Reference with `displayVersion` in `version.json`.
 
 ## Prepare a release
 

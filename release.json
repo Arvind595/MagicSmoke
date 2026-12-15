@@ -1,8 +1,7 @@
 {
-  "version": 2,
+  "version": 3,
   "highlights": [
-    "MagicSmoke adopts Punchly’s light and Midnight palettes, Manrope typography, and mobile navigation dock.",
-    "Settings adds appearance preferences, app installation, and release notes.",
-    "MagicSmoke checks for new releases in the background and lets you choose when to reload."
+    "The original calculator layout is back.",
+    "Use the palette icon to pick a Punchly theme or match your device."
   ]
 }

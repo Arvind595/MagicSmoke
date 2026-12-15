@@ -14,13 +14,13 @@ if (!Number.isSafeInteger(version) || version < 1 || !Array.isArray(highlights) 
 }
 const displayVersion = formatVersion(version);
 
-const assets = ['./app.js', './updates.js', './release-version.js', './voltage-divider.js', './style.css', './manifest.webmanifest'];
+const assets = ['./theme.js', './app.js', './updates.js', './release-version.js', './voltage-divider.js', './style.css', './manifest.webmanifest'];
 for (const dir of ['icons', 'fonts']) {
   for (const name of await readdir(location(`${dir}/`))) assets.push(`./${dir}/${name}`);
 }
 assets.sort();
 const fingerprints = Object.fromEntries(await Promise.all(assets.map(async asset => [asset, hash(await readFile(location(asset)))])));
-const topLevel = new Set(['./app.js', './style.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png']);
+const topLevel = new Set(['./theme.js', './app.js', './style.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png']);
 const versioned = asset => `${asset}?v=${fingerprints[asset].slice(0, 12)}`;
 
 function replaceRequired(text, pattern, replacement) {

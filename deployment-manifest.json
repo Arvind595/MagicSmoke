@@ -1,10 +1,10 @@
 {
-  "version": 2,
-  "displayVersion": "0.2",
-  "cacheRevision": "4bef4b7f63b4",
+  "version": 3,
+  "displayVersion": "0.3",
+  "cacheRevision": "673df88c18df",
   "files": {
-    "./index.html": "27f22969956f4f6b06e32b825be353b8fe37aef308a02634428091f79c60111f",
-    "./app.js?v=32e632592192": "32e632592192ca6a4510f5636064631d183fb1c83f7c2b486f72427b9869fba4",
+    "./index.html": "8e64cfda65d2ca304c2de9148687f99cc9c5600c023555e2241bd27530480a51",
+    "./app.js?v=102915bc375f": "102915bc375f50241ed7f539b266032dede9c407dace39c12f2f90084a57a068",
     "./fonts/Manrope-OFL.txt": "d6a309fcfb963d329a93baf9df66fa5f3c23a4be2b5f67edf24d6cafecde12ac",
     "./fonts/manrope-bold.woff": "e1b399faea74a8beb08b73e8a1406f9432469cf96cfee8370555eac3e35e9df1",
     "./fonts/manrope-regular.woff": "8b5f66289a1931669e8b6e4ef92745d568d3ee65eedea3ea6b79b696d39bf037",
@@ -14,10 +14,11 @@
     "./icons/maskable-512.png": "0d0e3ea4811ac78b7f5034ca9585ceac93e148dfae375833b1904061a36982ad",
     "./manifest.webmanifest?v=76bcc912cb78": "76bcc912cb780215f9f2d8e35106b6eb87cfb3ea3ba276939a460a4464742723",
     "./release-version.js": "5870491024d198fac6ec23c486de4e8c20243ce3a6326bf02c7dc2ac744e1054",
-    "./style.css?v=10bce8e1a1e0": "10bce8e1a1e012a29d99495e84a95cee6612344ae87b185c2ee7648e4bc5c037",
-    "./updates.js": "f1fb224aeb5a10596d72b5c3e6ec8e7739ad9829b9f542005ff5d826f2eaf51d",
+    "./style.css?v=d181b458088b": "d181b458088b96a574954b0b1f097da1c0d03621749c4263d22489c1bf4feaf4",
+    "./theme.js?v=1adcce5a1968": "1adcce5a1968196691d6a25fdbd53ee62f914650121fab2d081e56393f7f2e0d",
+    "./updates.js": "1dd3d292d469fae580eaf282ad012db4432a90141c42317cfaea26692d0b4ab2",
     "./voltage-divider.js": "b41e262088670576706198fb8a5588c1c2059e426f10ea563e563432542f85ed",
-    "./version.json": "98631960800af00cad08e315df0efbb8b287e48ee5598610e6e64992c9bee420",
-    "./sw.js": "30b6c15323c514a75ca13594c0ae9da5174ea746d0e9ae80f3a2dc68cd18a17f"
+    "./version.json": "256ea96ad4646d90068d3762149dcd3e06a08decb7ff34ebc574edf9248d7f67",
+    "./sw.js": "b80a4c791845f6de5415307f8a56dc73ca43e14163ea93a8d6a299ecfbe71412"
   }
 }
