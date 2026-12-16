@@ -1,280 +1,310 @@
-import { connectUpdates } from './updates.js';
-import { calculateDivider, formatQuantity, parseNumber, resistanceUnits } from './voltage-divider.js';
+'use strict';
 
-const $ = id => document.getElementById(id);
-const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-const calculators = [
-  { name: 'Voltage divider', category: 'DC fundamentals', icon: 'divider', href: '#main', keywords: 'resistor resistance voltage negative rail bias tap attenuation' },
-];
-
-const form = $('divider-form');
-const resistanceIds = ['r1', 'r2', 'r3'];
-const storageKey = 'magicsmoke.voltage-divider.v1';
-const defaults = {
-  topology: '2', rail: 'ground', vin: '12', vref: '0',
-  r1: '10', 'r1-unit': 'kohm', r2: '4.7', 'r2-unit': 'kohm', r3: '2.2', 'r3-unit': 'kohm',
+const $ = selector => document.querySelector(selector);
+const {catalog,calculate}=circuits;
+const groups=[...new Set(catalog.map(t=>t.group))];
+const paths={
+  expand:'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6',
+  close:'M5 5l14 14M19 5 5 19',
+  search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
+  menu:'M3 6h18M3 12h18M3 18h18',
+  moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
+  sun:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+  settings:'M4 7h9m4 0h3M4 17h3m4 0h9M17 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
+  Resistors:'M1 12h3l2-5 4 10 4-10 4 10 2-5h3',
+  'Op-amps':'M6 4v16l14-8Zm-4 5h4m-4 6h4m14-3h3',
+  NE555:'M2 17h4V7h6v10h6V7h4',
+  '3-pin regulators':'M5 4h14v11H5ZM8 15v6m4-6v6m4-6v6M10 8h4',
+  reset:'M4 5v6h6M4 11a8 8 0 1 1 2 7',
+  arrow:'M9 6l6 6-6 6',
+  formula:'M3 18h3L10 6h4m-10 6h7m3 1 6 7m-6 0 6-7',
+  check:'M4 12l5 5L20 6',
 };
-const inputOptions = {
-  topology: ['2', '3'],
-  rail: ['ground', 'custom'],
-  ...Object.fromEntries(resistanceIds.map(id => [`${id}-unit`, Object.keys(resistanceUnits)])),
+function icon(key) {
+  return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+paths[key]+'"/></svg>';
+}
+document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
+const defaults={theme:'System',home:'series',digits:'4',series:'E24',rule:'nearest',hints:'Show'};
+const options={
+  theme:['System','Light','Dark'], home:catalog.map(t=>t.id),
+  digits:['3','4','5','6'], series:preferred.names, rule:['nearest','up','down'], hints:['Show','Hide']
 };
-let state = loadState();
-let copyText = '';
-let toastTimer;
-
-function loadState() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey)) ?? {};
-    return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => {
-      const value = saved[key];
-      const choices = inputOptions[key];
-      const valid = typeof value === 'string' && (choices ? choices.includes(value) : value.length <= 80);
-      return [key, valid ? value : fallback];
-    }));
-  } catch {
-    return { ...defaults };
+const labels={nearest:'Nearest',up:'Round up',down:'Round down'};
+const storageKey='magicsmoke.settings.v03';
+const prefs={...defaults};
+let saved=true;
+try {
+  const config=JSON.parse(localStorage.getItem(storageKey));
+  for(const key in options) if(options[key].includes(config?.[key])) prefs[key]=config[key];
+} catch { saved=false; }
+const system=matchMedia('(prefers-color-scheme: dark)');
+function setTheme(){
+  const dark=prefs.theme==='Dark'||(prefs.theme==='System'&&system.matches);
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  $('#theme').innerHTML=icon(dark?'sun':'moon');
+}
+function save(){
+  try { localStorage.setItem(storageKey,JSON.stringify(prefs)); saved=true; }
+  catch { saved=false; }
+  setTheme();
+  if($('#save-note')) $('#save-note').textContent=saved?'Saved on this device':'Storage unavailable • session only';
+}
+system.addEventListener('change',setTheme);
+$('#theme').onclick=()=>{
+  prefs.theme=document.documentElement.dataset.theme==='dark'?'Light':'Dark';
+  save();
+  if($('#theme-select')) $('#theme-select').value=prefs.theme;
+};
+const getTool=id=>catalog.find(t=>t.id===id);
+let active,expanded;
+const drafts=new Map();
+function renderNav(){
+  const q=$('#query').value.trim().toLowerCase();
+  $('#catalog').innerHTML=groups.map(group=>{
+    const items=catalog.filter(t=>t.group===group&&[t.group,t.title,t.id,t.note].join(' ').toLowerCase().includes(q));
+    if(!items.length) return '';
+    const open=Boolean(q||expanded===group);
+    return `<button class="navrow" aria-expanded="${open}" data-group="${group}">${icon(group)}${group}<small>${items.length}</small>${icon('arrow')}</button>
+      ${open?'<div class="items">'+items.map(t=>`<a href="#${t.id}" ${active===t?'aria-current="page"':''}>${t.title}</a>`).join('')+'</div>':''}`;
+  }).join('')||'<p>No matching tools</p>';
+}
+$('#catalog').onclick=e=>{
+  const btn=e.target.closest('button');
+  if(btn) {
+    const g=btn.dataset.group;
+    expanded=expanded===g&&!$('#query').value?null:g;
+    $('#query').value='';
+    renderNav();
+    $('#catalog [data-group="'+g+'"]').focus();
   }
+};
+$('#query').oninput=renderNav;
+const narrow=matchMedia('(max-width: 820px)');
+function drawer(open){
+  document.body.classList.toggle('open',open);
+  $('#shade').hidden=!open;
+  $('#menu').setAttribute('aria-expanded',open);
+  $('#page').inert=open;
+  $('#sidebar').inert=narrow.matches&&!open;
+  if(open) $('#query').focus();
 }
-
-function persistState() {
-  try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch { /* Storage may be disabled. */ }
+narrow.onchange=()=>drawer(false);
+$('#menu').onclick=()=>drawer(true);
+$('#shade').onclick=()=>drawer(false);
+$('#sidebar').onclick=e=>{
+  if(e.target.closest('a')){
+    drawer(false);
+    $('#query').value='';
+    renderNav();
+  }
+};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape') {
+    $('#query').value='';
+    renderNav();
+    drawer(false);
+  }
+  if(e.key==='/'&&!e.target.matches('input,select')){
+    e.preventDefault();
+    if(narrow.matches) drawer(true);
+    $('#query').focus();
+  }
+});
+function select(key,title,detail){
+  return `<label class="setting"><span><b>${title}</b><small>${detail}</small></span>
+    <select id="${key}-select" data-pref="${key}">${options[key].map(v=>
+      `<option value="${v}" ${v===prefs[key]?'selected':''}>${key==='home'?getTool(v).title:labels[v]||v}</option>`
+    ).join('')}</select></label>`;
 }
-
-function syncForm() {
-  form.elements.topology.value = state.topology;
-  form.elements.rail.value = state.rail;
-  for (const id of ['vin', ...resistanceIds, ...resistanceIds.map(id => `${id}-unit`)]) $(id).value = state[id];
-}
-
-function setTopology() {
-  const count = Number(state.topology);
-  const custom = state.rail === 'custom';
-  const displayedReference = custom ? state.vref : '0';
-  if ($('vref').value !== displayedReference) $('vref').value = displayedReference;
-  $('vref').disabled = !custom;
-  $('r3-field').hidden = count === 2;
-  $('r3').disabled = count === 2;
-  $('r3-unit').disabled = count === 2;
-  $('r2-role').textContent = count === 2 ? 'Bottom resistor' : 'Middle resistor';
-  $('tap-legend').textContent = count === 2 ? 'Output tap' : 'Output taps';
-  $('schematic-variant').textContent = `${count} resistors`;
-  $('result-grid').classList.toggle('has-two-taps', count === 3);
-  return { count, custom };
-}
-
-function readInputs(count, custom) {
-  const invalid = new Map();
-  const vin = parseNumber(state.vin);
-  const vref = custom ? parseNumber(state.vref) : 0;
-  if (!Number.isFinite(vin)) invalid.set('vin', 'Enter a valid input voltage.');
-  if (!Number.isFinite(vref)) invalid.set('vref', 'Enter a valid reference voltage, for example −5.');
-  const resistors = resistanceIds.slice(0, count).map(id => {
-    const value = parseNumber(state[id]) * resistanceUnits[state[`${id}-unit`]];
-    if (!Number.isFinite(value) || value < 0) invalid.set(id, `Enter a nonnegative resistance for ${id.toUpperCase()}.`);
-    return value;
+function settings(){
+  $('#main').innerHTML=`<div class="intro"><h1>Settings</h1><p id="save-note">${saved?'Saved on this device':'Storage unavailable • session only'}</p></div>
+    <section><h2>Appearance</h2>${select('theme','Theme','Follow your system or choose a theme.')}</section>
+    <section><h2>App settings</h2>${select('home','Startup tool','Opens when you launch without a tool link.')}
+    ${select('digits','Significant digits','Precision for calculated results.')}</section>
+    <section><h2>Tool settings</h2>${select('series','Default resistor series','Preferred values per decade.')}
+    ${select('rule','Resistor selection','Choose the nearest, next higher or next lower value.')}
+    ${select('hints','Resistor suggestions','Show preferred values alongside other calculators.')}</section>
+    <button class="action" id="restore">${icon('reset')} Restore defaults</button>`;
+  $('#main').querySelectorAll('select').forEach(el=>el.onchange=()=>{
+    prefs[el.dataset.pref]=el.value;
+    save();
   });
-
-  let result;
-  let message = invalid.values().next().value ?? '';
-  if (invalid.size === 0) {
-    try {
-      result = calculateDivider(vin, vref, resistors);
-    } catch (error) {
-      message = error.message;
-      if (resistors.every(value => value === 0)) resistanceIds.slice(0, count).forEach(id => invalid.set(id, message));
+  $('#restore').onclick=()=>{Object.assign(prefs,defaults);save();settings();};
+}
+const fmt=(x,n=+prefs.digits)=>Number(x.toPrecision(n)).toString().replace(/^-/,'−');
+const scales={'mΩ':.001,'Ω':1,'kΩ':1000,'MΩ':1e6};
+function ohms(x){
+  const unit=x>=1e6?'MΩ':x>=1000?'kΩ':x<1?'mΩ':'Ω';
+  return fmt(x/scales[unit],6)+' '+unit;
+}
+function errorText(n){
+  return n===0?'Exact match':(n>0?'+':'')+fmt(n,3)+'%';
+}
+function suggestion(x,unit,idx){
+  if(!scales[unit]||!(x>0)||prefs.hints==='Hide') return '';
+  const m=preferred.match(x*scales[unit],prefs.series,prefs.rule);
+  if(!m.error) return '<span class="match">'+prefs.series+' · Exact match</span>';
+  const text=prefs.series+' → '+ohms(m.value)+' ('+errorText(m.error)+')';
+  return idx===undefined?'<span class="match">'+text+'</span>':
+    `<button type="button" class="match" data-apply="${idx}" data-value="${Number((m.value/scales[unit]).toPrecision(12))}" title="Use this resistance">${text} · Use</button>`;
+}
+function resistor(value,series){
+  // Display the significant digits and multiplier. The last band is illustrative.
+  const count=Number(series.slice(1))>=48?3:2;
+  const power=Math.floor(Math.log10(value))-count+1;
+  if(power < -2 || power>9) return '';
+  const colors=['#202131','#924322','#e1353d','#fc8525','#ffd735','#17a65b','#2865d2','#8837be','#959996','#fff'];
+  const digits=String(Math.round(value/10**power)).split('').map(i=>colors[i]);
+  const bands=[...digits,power===-2?'#c3c6d0':power===-1?'#d6aa48':colors[power]];
+  return `<svg class="part" viewBox="0 0 300 88" aria-hidden="true">
+    <defs><linearGradient id="shine" x2="0" y2="1"><stop stop-color="#221b1c" stop-opacity=".16"/><stop offset=".28" stop-color="#fff" stop-opacity=".38"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#321b1d" stop-opacity=".38"/></linearGradient>
+    <path id="body" d="M54 33Q54 14 73 14H90Q99 14 109 19H191Q201 14 210 14H227Q246 14 246 33V55Q246 74 227 74H210Q201 74 191 69H109Q99 74 90 74H73Q54 74 54 55Z"/></defs>
+    <rect x="0" y="40" width="300" height="8" rx="4" fill="#c1c8d9"/>
+    <rect x="0" y="40" width="300" height="8" rx="4" fill="url(#shine)"/>
+    <use href="#body" fill="${count===2?'#efcc96':'#88c2de'}"/>
+    ${bands.map((color,i)=>`<rect x="${i===0?78:113+(i-1)*29}" y="${i===0?14:19}" width="13" height="${i===0?60:50}" fill="${color}"/>`).join('')}
+    <rect x="211" y="14" width="11" height="60" fill="${count===2?'#c3922a':'#924322'}"/>
+    <use href="#body" fill="url(#shine)"/></svg>`;
+}
+function finder(x){
+  const m=preferred.match(x,prefs.series,prefs.rule);
+  const summary=`<div class="hero">
+    <div class="eyebrow">${prefs.series} · ${labels[prefs.rule]} value</div>
+    <strong>${ohms(m.value)}</strong><span class="delta">${errorText(m.error)}</span>
+    ${resistor(m.value,prefs.series)}
+    <div class="neighbors"><span>Next lower<b>${ohms(m.below)}</b></span><span>Next higher<b>${ohms(m.above)}</b></span></div>
+    </div>`;
+  $('#comparison').innerHTML=`<section><h2>Compare series</h2>
+    <table><thead><tr><th>Series</th><th>${labels[prefs.rule]}</th><th>Error</th></tr></thead>
+    <tbody>${preferred.names.map(s=>{
+      const {value,error}=preferred.match(x,s,prefs.rule);
+      return `<tr ${prefs.series===s?'class="selected"':''}><td>${s}</td><td>${ohms(value)}</td><td>${errorText(error)}</td></tr>`;
+    }).join('')}</tbody></table></section>`;
+  return summary;
+}
+// Keep specified input components unchanged when evaluating suggested output parts.
+function realized(values,rows){
+  if(prefs.hints==='Hide') return '';
+  const evaluate=circuits.realized[active.id];
+  if(!evaluate) return '';
+  const parts=rows.filter(([,x,unit])=>scales[unit]&&x>0);
+  const rounded=parts.map(([,x,u])=>preferred.match(x*scales[u],prefs.series,prefs.rule).value/scales[u]);
+  if(!rounded.length || rounded.every((x,i)=>Math.abs(x-parts[i][1])<=x*1e-13)) return '';
+  const results=evaluate(values,rounded);
+  if(!results.every(([,x])=>Number.isFinite(x))) return '';
+  return `<div class="realized"><b>With ${prefs.series} output parts</b>${results.map(([label,x,u])=>
+    `<div>${label} <b>${fmt(x)} ${u}</b></div>`).join('')}</div>`;
+}
+function renderDiagram(values,rows){
+  const standard=active.id==='series'?ohms(preferred.match(values[0],prefs.series,prefs.rule).value):null;
+  const {svg,caption,extra}=schematic(active,values,rows,{fmt,standard,series:prefs.series});
+  $('#drawing').innerHTML=`<div class="paper">${svg}</div>
+    ${extra.length?'<div class="parameters">'+extra.map(([name,value])=>
+      `<span>${name} <b>${value}</b></span>`).join('')+'</div>':''}
+    ${caption?'<p>'+caption+'</p>':''}`;
+  $('#diagram').hidden=false;
+}
+function update(){
+  const inputs=[...document.querySelectorAll('#fields input')];
+  const values=inputs.map(el=>el.valueAsNumber);
+  drafts.set(active.id,{inputs:inputs.map(el=>el.value),unit:$('#unit')?.value});
+  const finderMode=active.id==='series';
+  if(finderMode) values[0]*=scales[$('#unit').value];
+  $('#comparison').innerHTML='';
+  document.querySelectorAll('.hint').forEach(el=>el.replaceChildren());
+  try {
+    const rows=calculate(active,values);
+    renderDiagram(values,rows);
+    if(finderMode){
+      $('#output').innerHTML=finder(values[0]);
+      return;
     }
+    values.forEach((x,i)=>$('#hint'+i).innerHTML=suggestion(x,active.fields[i][2],i));
+    $('#output').innerHTML=`<section class="results"><h2>Results</h2>${rows.map(([label,x,unit])=>
+      `<div class="result"><span>${label}</span><b>${typeof x==='number'?fmt(x)+' '+unit:x}</b>
+      ${suggestion(x,unit)}</div>`).join('')}${realized(values,rows)}</section>`;
+  } catch (e) {
+    $('#diagram').hidden=true;
+    $('#drawing').replaceChildren();
+    $('#output').innerHTML='<section class="invalid"></section>';
+    $('#output section').textContent=e.message;
   }
-  for (const id of ['vin', 'vref', ...resistanceIds]) $(id).setAttribute('aria-invalid', String(invalid.has(id)));
-  const error = $('input-error');
-  error.textContent = message;
-  error.hidden = !message;
-  return { vin, vref, resistors, result };
 }
-
-function renderDiagram({ count, custom, vin, vref, resistors, result }) {
-  const y = count === 2 ? [25, 123, 220] : [25, 89, 155, 220];
-  const x = 167;
-  const text = (position, baseline, value, type = '', anchor = 'start') =>
-    `<text x="${position}" y="${baseline}" text-anchor="${anchor}" class="${type}">${value}</text>`;
-  const voltage = value => formatQuantity(value, 'V', true);
-  const wire = (d, css = '') => `<path class="wire ${css}" d="${d}"/>`;
-  const start = `<circle class="rail-dot" cx="${x}" cy="${y[0]}" r="4"/>` +
-    text(183, 29, 'VIN', 'drawing-label') + text(217, 29, voltage(vin), 'drawing-value');
-  const last = y.at(-1);
-  const end = custom
-    ? `<circle class="rail-dot" cx="${x}" cy="${last}" r="4"/>`
-    : wire(`M${x} ${last}v7m-9 0h18m-15 4h12m-9 4h6`);
-  const parts = resistors.map((resistance, index) => {
-    const center = (y[index] + y[index + 1]) / 2;
-    const labelX = x - 21;
-    const zigzag = `M${x} ${center - 19}l-7 4 14 5-14 5 14 5-14 5 14 5-7 4`;
-    return wire(`M${x} ${y[index]}V${center - 19}M${x} ${center + 14}V${y[index + 1]}`) + wire(zigzag) +
-      text(labelX, center - 1, `R${index + 1}`, 'drawing-label', 'end') +
-      text(labelX, center + 15, formatQuantity(resistance >= 0 ? resistance : NaN, 'Ω', true), 'drawing-value', 'end');
+const notes={
+  'Resistors':'Preferred values follow IEC 60063. Ties round down. Color bands illustrate nominal values with example tolerances. Check actual component ratings.',
+  'Op-amps':'Ideal op-amp model. Check supply rails, common-mode range, output current, bandwidth and slew rate before building.',
+  NE555:'Ideal NE555 thresholds and discharge switch. Check supply range, discharge current, capacitor leakage and component tolerances.',
+  '3-pin regulators':'Check the exact part’s pinout, bypass capacitors, dropout, minimum load, current and thermal limits against its data sheet.'
+};
+function toolPage(){
+  const finderMode=active.id==='series';
+  $('#main').innerHTML=`<div class="intro"><h1>${active.title}</h1><p>${active.note}</p></div>
+    <div class="grid"><section class="inputs"><div class="row"><h2>Inputs</h2><button id="reset">${icon('reset')} Reset</button></div>
+    <div id="fields">${active.fields.map(([name,value,unit],i)=>`
+      <div class="field"><label for="i${i}">${name}</label>
+      <div class="input"><input id="i${i}" type="number" step="any" value="${value}" required>
+      ${finderMode?'<select id="unit" aria-label="Resistance unit">'+Object.keys(scales).map(u=>'<option '+(u===unit?'selected':'')+'>'+u+'</option>').join('')+'</select>':'<span>'+unit+'</span>'}
+      </div><div class="hint" id="hint${i}"></div></div>`).join('')}</div>
+    ${finderMode?select('series','E-series','')+select('rule','Selection',''):''}
+    <a class="shortcut" href="#settings">${icon('settings')}${finderMode?'Tool settings':prefs.series+' · '+labels[prefs.rule]+' · Settings'}</a></section>
+    <div class="readouts">
+      <section id="diagram"><div class="row"><h2>Schematic</h2>
+        <button class="action" id="expand" aria-label="Enlarge schematic">${icon('expand')} Expand</button></div>
+        <div id="drawing"></div>
+      </section>
+      <div id="output" aria-live="polite" aria-atomic="true"></div>
+    </div></div>
+    <dialog id="zoom" aria-labelledby="zoom-title">
+      <div class="row"><h2 id="zoom-title">${active.title}</h2>
+        <button aria-label="Close schematic" class="action" id="close">${icon('close')}</button>
+      </div><div id="detail"></div>
+    </dialog>
+    <div id="comparison"></div>
+    <section class="formula"><h2>${icon('formula')} Formula</h2><code>${active.formula}</code><p>${notes[active.group]}</p></section>`;
+  $('#expand').onclick=()=>{
+    $('#detail').innerHTML=$('#drawing').innerHTML;
+    $('#zoom').showModal();
+  };
+  $('#close').onclick=()=>$('#zoom').close();
+  $('#zoom').onclose=()=>$('#detail').replaceChildren();
+  const draft=drafts.get(active.id);
+  if(draft){
+    draft.inputs.forEach((value,i)=>$('#i'+i).value=value);
+    if(finderMode) $('#unit').value=draft.unit;
+  }
+  $('#fields').oninput=update;
+  $('#fields').onclick=e=>{
+    const btn=e.target.closest('[data-apply]');
+    if(btn){
+      const input=$('#i'+btn.dataset.apply);
+      input.value=btn.dataset.value;
+      input.focus();
+      update();
+    }
+  };
+  $('#reset').onclick=()=>{ drafts.delete(active.id);toolPage(); };
+  document.querySelectorAll('[data-pref]').forEach(el=>el.onchange=()=>{
+    prefs[el.dataset.pref]=el.value;
+    save();
+    update();
   });
-  const taps = y.slice(1, -1).map((baseline, index) => {
-    const terminal = 232;
-    const name = count === 2 ? 'VOUT' : `VTAP${index + 1}`;
-    return wire(`M${x} ${baseline}H${terminal}`, 'tap-wire') +
-      `<circle class="tap-dot" cx="${x}" cy="${baseline}" r="4.2"/><circle class="tap-terminal" cx="${terminal}" cy="${baseline}" r="3.8"/>` +
-      text(244, baseline - 2, name, 'drawing-label drawing-tap') +
-      text(244, baseline + 15, voltage(result?.taps[index].voltage), 'drawing-value');
-  });
-  const label = custom ? 'VREF' : 'GND';
-  $('diagram').innerHTML = parts.join('') + taps.join('') + start + end + text(183, 224, label, 'drawing-label') + text(224, 224, voltage(vref), 'drawing-value');
-  $('diagram').setAttribute('aria-label', `Series divider with ${count} resistors, from input ${voltage(vin)} to ${custom ? `reference ${voltage(vref)}` : 'ground'}, with ${count - 1} output ${count === 2 ? 'tap' : 'taps'}.`);
+  update();
 }
-
-function renderResults({ count, custom, vin, vref, resistors, result }) {
-  const f = formatQuantity;
-  const taps = Array.from({ length: count - 1 }, (_, index) => {
-    const tap = result?.taps[index];
-    return {
-      label: count === 2 ? 'Output voltage' : `Tap ${index + 1} voltage`,
-      value: f(tap?.voltage, 'V'),
-      note: tap ? `${count === 2 ? 'VOUT' : `VTAP${index + 1}`} · ${f(tap.ratio * 100, '%', true)} of rail span` : 'Relative to 0 V',
-      primary: true,
-    };
-  });
-  const metrics = [...taps,
-    { label: 'Divider current', value: f(result?.current, 'A'), note: 'Signed from VIN to VREF' },
-    { label: 'Total resistance', value: f(result?.total, 'Ω'), note: 'Series resistance' },
-    { label: 'Total power', value: f(result?.power, 'W'), note: 'Resistor dissipation' },
-  ];
-  $('result-grid').innerHTML = metrics.map(({ label, value, note, primary }) =>
-    `<div class="metric${primary ? ' primary' : ''}"><div class="metric-label">${label}</div><div class="metric-value">${value}</div><div class="metric-note">${note}</div></div>`).join('');
-
-  $('resistor-table').tBodies[0].innerHTML = resistors.map((_, index) => {
-    const part = result?.parts[index];
-    return `<tr><th scope="row">R${index + 1}</th><td>${f(part?.drop, 'V')}</td><td>${f(part?.power, 'W')}</td></tr>`;
-  }).join('');
-  copyText = result ? [
-    `Voltage divider · ${count} resistors · ideal, no load`,
-    `VIN = ${f(vin, 'V')}, VREF = ${f(vref, 'V')}${custom ? '' : ' (ground)'}`,
-    ...resistors.map((value, index) => `R${index + 1} = ${f(value, 'Ω')}`),
-    ...metrics.map(({ label, value }) => `${label} = ${value}`),
-    ...result.taps.map(({ ratio }, index) => `${count === 2 ? 'Output' : `Tap ${index + 1}`} ratio = ${f(ratio * 100, '%')}`),
-    ...result.parts.map(({ drop, power }, index) => `R${index + 1} drop = ${f(drop, 'V')}, power = ${f(power, 'W')}`),
-  ].join('\n') : '';
-  $('copy').disabled = !copyText;
+function route(){
+  const id=location.hash.slice(1);
+  active=id==='settings'?null:getTool(id)||getTool(prefs.home);
+  expanded=active?.group;
+  if(active) $('#settings-link').removeAttribute('aria-current');
+  else $('#settings-link').setAttribute('aria-current','page');
+  $('#query').value='';
+  renderNav();
+  $('#catalog [aria-current]')?.scrollIntoView({block:'nearest'});
+  document.title=(active?.title||'Settings')+' • MagicSmoke';
+  $('#crumb').innerHTML=active?`<span>Calculators</span>${icon('arrow')}${icon(active.group)} ${active.group}`:'Settings';
+  if(active) toolPage(); else settings();
+  window.scrollTo(0,0);
 }
-
-function render() {
-  const { count, custom } = setTopology();
-  const values = { count, custom, ...readInputs(count, custom) };
-  renderDiagram(values);
-  renderResults(values);
-}
-
-form.addEventListener('input', event => {
-  const field = event.target;
-  const key = field.name || field.id;
-  if (!Object.hasOwn(defaults, key)) return;
-  state[key] = field.value;
-  persistState();
-  render();
-});
-form.addEventListener('submit', event => event.preventDefault());
-$('reset').addEventListener('click', () => {
-  state = { ...defaults };
-  syncForm();
-  persistState();
-  render();
-  announce('Inputs reset');
-});
-
-function announce(message) {
-  const toast = $('toast');
-  toast.textContent = message;
-  toast.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 2800);
-}
-
-$('copy').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(copyText);
-    announce('Results copied');
-  } catch {
-    const field = document.createElement('textarea');
-    field.value = copyText;
-    field.style.cssText = 'position:fixed;left:0;top:0;opacity:0;pointer-events:none';
-    field.readOnly = true;
-    document.body.append(field);
-    field.select();
-    let copied = false;
-    try { copied = document.execCommand('copy'); } catch { /* Manual selection is available. */ }
-    field.remove();
-    $('copy').focus();
-    announce(copied ? 'Results copied' : 'Clipboard unavailable. Select the results to copy them.');
-  }
-});
-
-const catalog = $('catalog');
-const query = $('catalog-query');
-const categories = new Set(calculators.map(item => item.category));
-$('calculator-nav').innerHTML = [...categories].map(category => `
-  <section class="nav-category"><h2>${category}</h2>${calculators.filter(item => item.category === category).map(item =>
-    `<a class="nav-item" href="${item.href}"${item.href === '#main' ? ' aria-current="page"' : ''}>${icon(item.icon)}<span>${item.name}</span><svg class="icon nav-chevron" aria-hidden="true"><use href="#i-arrow"/></svg></a>`).join('')}</section>`).join('');
-
-function updateCatalog() {
-  const terms = query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  const matches = calculators.filter(item => terms.every(term => `${item.name} ${item.category} ${item.keywords}`.toLowerCase().includes(term)));
-  $('catalog-results').innerHTML = matches.length ? matches.map(item =>
-    `<a class="catalog-result" href="${item.href}">${icon(item.icon)}<span>${item.name}<small>${item.category}</small></span></a>`).join('') : '<p>No calculators match your search.</p>';
-}
-
-function openCatalog() {
-  if (document.querySelector('dialog[open]')) return;
-  query.value = '';
-  updateCatalog();
-  catalog.showModal();
-  query.focus();
-}
-
-document.querySelectorAll('[data-catalog]').forEach(button => button.addEventListener('click', openCatalog));
-query.addEventListener('input', updateCatalog);
-query.addEventListener('keydown', event => {
-  if (event.key === 'Enter') $('catalog-results').querySelector('a')?.click();
-});
-$('catalog-results').addEventListener('click', event => {
-  if (event.target.closest('a')) catalog.close();
-});
-document.addEventListener('keydown', event => {
-  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.target.closest('input, textarea, select, [contenteditable]')) return;
-  if (event.key === '/') {
-    event.preventDefault();
-    openCatalog();
-  }
-});
-
-function revealReference() { $('reference').open = true; }
-document.querySelector('.reference-link').addEventListener('click', revealReference);
-window.addEventListener('hashchange', () => { if (location.hash === '#reference') revealReference(); });
-if (location.hash === '#reference') revealReference();
-
-let installPrompt;
-const installButtons = document.querySelectorAll('[data-install]');
-window.addEventListener('beforeinstallprompt', event => {
-  event.preventDefault();
-  installPrompt = event;
-});
-function hideInstallButtons() { installButtons.forEach(button => { button.hidden = true; }); }
-window.addEventListener('appinstalled', () => { installPrompt = null; hideInstallButtons(); });
-if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) hideInstallButtons();
-
-installButtons.forEach(button => button.addEventListener('click', async () => {
-  if (installPrompt) {
-    const prompt = installPrompt;
-    installPrompt = null;
-    try { await prompt.prompt(); return; } catch { /* Show the browser instructions. */ }
-  }
-  $('install-help').innerHTML = '<p><strong>Desktop and Android</strong> · Open the browser menu and look for Install app or Add to Home screen.</p><p><strong>iPhone and iPad</strong> · Open in Safari, tap Share, then choose Add to Home Screen.</p>';
-  $('install-dialog').showModal();
-}));
-
-connectUpdates(announce);
-
-syncForm();
-render();
+window.onhashchange=route;
+setTheme();
+drawer(false);
+route();

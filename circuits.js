@@ -1,0 +1,377 @@
+'use strict';
+
+const circuits = (() => {
+  const catalog = [];
+  let group = 'Resistors';
+  function add(id, title, note, fields, formula, solve) {
+    catalog.push({group,id,title,note,fields,formula,solve});
+  }
+  function check(condition,message) {
+    if (!condition) throw RangeError(message);
+  }
+  const r = (label='Resistance',v=10) => [label,v,'kΩ'];
+  const c = (label='Capacitance',v=10) => [label,v,'nF'];
+  const voltage = (label='Input voltage',v=1) => [label,v,'V','signed'];
+  const freq = ['Frequency',1000,'Hz'];
+  const tau = 2*Math.PI;
+  const rc = (k,n) => k*n*1e-6;
+  const gain = (a,x,ref=0) => [['Output voltage',x*a+ref,'V'],['Voltage gain',a,'V/V'],
+    ['Gain magnitude',20*Math.log10(Math.abs(a)),'dB']];
+  add('series','Standard resistor finder','Find a preferred resistor and compare the adjacent standard values.',
+    [['Target resistance',4730,'Ω']], 'Error = (Rstandard − Rtarget) / Rtarget × 100',
+    x=>[['Target resistance',x,'Ω']]);
+  add('divider','Voltage divider','Unloaded divider with R1 from supply to output and R2 to ground.',
+    [['Supply',5,'V'],['Target output',3.3,'V'],r('Upper R1')],
+    'R2 = R1 × Vout / (Vin − Vout)',(v,o,a)=>{
+      check(o<v,'Output must be below the supply.');
+      return [['Lower R2',a*o/(v-o),'kΩ'],['Divider current',(v-o)/a,'mA']];
+    });
+  add('led','LED current limiter','Choose a value at or above the target to limit current. Allow for LED voltage variation.',
+    [['Supply',5,'V'],['LED forward voltage',2,'V'],['LED current',10,'mA']],
+    'R = (Vs − Vf) / I',(v,f,i)=>{
+      check(v>f,'Supply must exceed forward voltage.');
+      return [['Series resistor',1000*(v-f)/i,'Ω'],['Resistor power',(v-f)*i,'mW']];
+    });
+
+  group = 'Op-amps';
+  const rin = r('Input Rin'), rf = r('Feedback Rf',47), rg = r('Gain Rg');
+  const vin = voltage(), ref = voltage('Reference',0), vp = voltage('Non-inverting input',1.2),
+    vm = voltage('Inverting input',1);
+  const limit = ['Output swing',12,'V'];
+  add('inverting','Inverting amplifier','Non-inverting input grounded. The output reverses polarity.',
+    [vin,rin,rf],'Av = −Rf / Rin  ·  Vout = Av × Vin',(v,i,f)=>gain(-f/i,v));
+  add('non-inverting','Non-inverting amplifier','Gain resistor connects the inverting input to ground.',
+    [vin,rg,rf],'Av = 1 + Rf / Rg',(v,g,f)=>gain(1+f/g,v));
+  for (const invert of [true,false]) {
+    add(invert?'design-inv':'design-non',invert?'Inverting gain design':'Non-inverting gain design',
+      'Size the feedback resistor for a desired gain magnitude.',
+      [['Gain magnitude',5,'V/V'],invert?rin:rg],invert?'Rf = |Av| × Rin':'Rf = (Av − 1) × Rg',
+      (a,g)=>{
+        check(invert || a>1,'Choose gain above one or use a voltage follower.');
+        return [['Feedback Rf',g*(invert?a:a-1),'kΩ']];
+      });
+  }
+  add('buffer','Voltage follower','Unity gain buffer driving a resistive load to ground.',
+    [vin,r('Load')],'Vout = Vin  ·  Iload = Vin / RL',(v,l)=>[...gain(1,v),['Load current',v/l,'mA']]);
+  const pair = [voltage('Input V1'),r('Input R1'),voltage('Input V2',2),r('Input R2')];
+  add('summer','Inverting summer','Two weighted channels with the positive input grounded.',
+    [...pair,rf],'Vout = −Rf × (V1/R1 + V2/R2)',(x,a,y,b,f)=>
+      [['Output voltage',-f*(x/a+y/b),'V'],['Channel 1 gain',-f/a,'V/V'],['Channel 2 gain',-f/b,'V/V']]);
+  add('average','Non-inverting summer','Weighted average at the positive input followed by a gain stage.',
+    [...pair,rg,r('Feedback Rf')],'Vout = (1 + Rf/Rg) × (V1 R2 + V2 R1)/(R1 + R2)',
+    (x,a,y,b,g,f)=>gain(1+f/g,(x*b+y*a)/(a+b)));
+  add('difference','Difference amplifier','Use matched resistor ratios on both inputs. Reference the positive divider to Vref.',
+    [vp,vm,rin,rf,ref],'Vout = Vref + (V+ − V−) × Rf/Rin',(p,m,i,f,b)=>gain(f/i,p-m,b));
+  add('instrument','Instrumentation amplifier','Three op-amps with matched first-stage feedback and a matched difference stage.',
+    [vp,vm,r('First-stage R'),rg,r('Difference R1'),r('Difference R2'),ref],
+    'Av = (1 + 2R/Rg) × R2/R1',(p,m,h,g,a,b,o)=>gain((1+2*h/g)*b/a,p-m,o));
+  add('tia','Transimpedance amplifier','Positive current flows into the summing junction.',
+    [['Input current',20,'µA','signed'],rf,ref],'Vout = Vref − Iin × Rf',
+    (i,f,b)=>[['Output voltage',b-i*f/1000,'V'],['Transimpedance',-f,'kΩ equivalent']]);
+  add('v-to-i','Voltage to current','Floating load in the feedback path. Sense resistor goes from the negative input to ground.',
+    [vin,r('Sense resistor',1),r('Floating load',2)],'I = Vin / Rs  ·  Vout = Vin + I × RL',
+    (v,s,l)=>[['Load current',v/s,'mA'],['Required output',v*(1+l/s),'V']]);
+  add('integrator','Integrator','Ideal capacitor feedback with a constant input over the specified time.',
+    [vin,rin,c('Feedback C',100),['Elapsed time',1,'ms','zero'],voltage('Initial output',0)],
+    'Vout = Vinitial − Vin × t / (Rin C)',(v,i,n,t,o)=>
+      [['Final output',o-v*t/1000/rc(i,n),'V'],['Ramp slope',-v/rc(i,n),'V/s']]);
+  add('differentiator','Differentiator','For a linear input ramp with an input capacitor and resistive feedback.',
+    [['Input slope',1,'V/ms','signed'],c('Input C'),rf],'Vout = −Rf C × dVin/dt',
+    (s,n,f)=>[['Output voltage',-rc(f,n)*s*1000,'V']]);
+  for (const high of [false,true]) {
+    add(high?'high-pass':'low-pass',high?'High-pass filter':'Low-pass filter',
+      'First-order passive RC section feeding a non-inverting amplifier.',
+      [r(),c(),rg,r('Feedback Rf'),freq],'fc = 1 / (2πRC)  ·  K = 1 + Rf/Rg',
+      (a,n,g,f,h)=>{
+        const fc = 1/(tau*rc(a,n)), k=1+f/g;
+        return [['Cutoff',fc,'Hz'],['Passband gain',k,'V/V'],
+          ['Gain at input frequency',k/Math.hypot(1,high?fc/h:h/fc),'V/V']];
+      });
+    add(high?'sk-high':'sk-low',high?'Sallen-Key high-pass':'Sallen-Key low-pass',
+      'Second-order section using two equal resistors and two equal capacitors. Natural frequency equals −3 dB cutoff only at Q ≈ 0.707.',
+      [r('Both resistors'),c('Both capacitors'),rg,r('Feedback Rf',5.86)],
+      'f₀ = 1 / (2πRC)  ·  Q = 1 / (3 − K)',(a,n,g,f)=>{
+        const k=1+f/g;
+        check(k<3,'Gain must be below 3 for stable operation.');
+        return [['Natural frequency',1/(tau*rc(a,n)),'Hz'],['Quality factor',1/(3-k),''],['Gain',k,'V/V']];
+      });
+  }
+  add('bandpass','Band-pass filter','Inverting stage with series input RC and parallel feedback RC.',
+    [rin,c('Input C',100),rf,c('Feedback C',1)],'f₀ = √(fL × fH)  ·  BW = fL + fH',
+    (a,b,d,e)=>{
+      const l=1/(tau*rc(a,b)),h=1/(tau*rc(d,e));
+      return [['Peak frequency',Math.sqrt(l*h),'Hz'],['Bandwidth',l+h,'Hz'],['Peak gain',d/a*h/(l+h),'V/V']];
+    });
+  add('notch','Twin-T notch','Buffered balanced twin-T with two R, two C, a shunt R/2 and a shunt 2C.',
+    [r(),c()],'f₀ = 1 / (2πRC)',(a,b)=>[['Notch frequency',1/(tau*rc(a,b)),'Hz'],
+      ['Shunt resistance',a/2,'kΩ'],['Shunt capacitance',2*b,'nF']]);
+  add('allpass','All-pass phase shifter','Unity-magnitude stage with equal inverting resistors and a low-pass RC at the positive input.',
+    [r(),c(),freq],'φ = −2 atan(2πfRC)',(a,b,h)=>[['Phase',-360/Math.PI*Math.atan(tau*h*rc(a,b)),'°'],
+      ['−90° frequency',1/(tau*rc(a,b)),'Hz']]);
+  const lo=voltage('Low output',-12), hi=voltage('High output',12);
+  add('comparator','Comparator','Compare inputs using the specified output limits. Equal inputs give an indeterminate state.',
+    [vp,vm,lo,hi],'Vout = high when V+ > V−',(p,m,l,h)=>{
+      check(l<h,'High output must exceed low output.');
+      return [['Output',p===m?'Indeterminate':p>m?h:l,'V'],['Difference',p-m,'V']];
+    });
+  for (const inv of [true,false]) {
+    add(inv?'schmitt-inv':'schmitt-non',inv?'Inverting Schmitt trigger':'Non-inverting Schmitt trigger',
+      inv?'Signal at negative input. Positive input connects to output through Rf and reference through R1.':
+      'Signal and output feed the positive input through R1 and Rf. Negative input held at reference.',
+      [lo,hi,ref,r('R1'),rf],inv?'Vth = Vref + (Vout − Vref) × R1/(Rf + R1)':'Vth = Vref + (Vref − Vout) × R1/Rf',
+      (l,h,b,a,f)=>{
+        check(l<h,'High output must exceed low output.');
+        const threshold=v=>inv?b+(v-b)*a/(f+a):b+(b-v)*a/f;
+        const up=threshold(inv?h:l),down=threshold(inv?l:h);
+        return [['Rising threshold',up,'V'],['Falling threshold',down,'V'],['Hysteresis',up-down,'V']];
+      });
+  }
+  add('rectify','Precision rectifier','Ideal unity-gain positive half-wave and full-wave outputs for a sine wave.',
+    [['Input peak',2,'V']],'Vavg = Vpk / π (half) or 2 Vpk / π (full)',
+    v=>[['Full-wave average',2*v/Math.PI,'V'],['Half-wave average',v/Math.PI,'V'],
+      ['Full-wave RMS',v/Math.SQRT2,'V'],['Half-wave RMS',v/2,'V']]);
+  add('wien','Wien bridge oscillator','Equal bridge components. Practical circuits need startup gain and amplitude stabilization.',
+    [r('Bridge R'),c('Bridge C'),rg],'f = 1 / (2πRC)  ·  Av = 3',
+    (a,b,g)=>[['Frequency',1/(tau*rc(a,b)),'Hz'],['Feedback Rf',2*g,'kΩ']]);
+  add('relaxation','Square wave oscillator','Symmetric output limits and a grounded Schmitt divider.',
+    [r('Timing R'),c(),rg,rf,limit],'T = 2 RC ln((1 + β)/(1 − β))  ·  β = Rg/(Rg + Rf)',
+    (a,b,g,f,v)=>[['Frequency',1/(2*rc(a,b)*Math.log1p(2*g/f)),'Hz'],['Threshold magnitude',v*g/(g+f),'V']]);
+  const saturation=['Saturation current',1,'pA'],factor=['Ideality factor',1,''],
+    temperature=['Junction temperature',25,'°C','signed'];
+  for (const log of [true,false]) {
+    add(log?'log':'antilog',log?'Logarithmic amplifier':'Antilog amplifier',
+      log?'Diode feedback with positive input through Rin. Uses the Shockley diode model.':
+      'Input diode feeds an inverting amplifier with feedback Rf. Uses the Shockley diode model.',
+      [log?['Input voltage',1,'V']:voltage('Input voltage',0.5),log?rin:rf,saturation,factor,temperature],
+      log?'Vout = −n VT ln(1 + Vin / (Rin Is))':'Vout = −Rf Is × (exp(Vin / (n VT)) − 1)',
+      (v,a,s,n,t)=>{
+        check(t> -273.15,'Temperature must exceed absolute zero.');
+        const vt=8.617333262e-5*(273.15+t);
+        const scale=a*s*1e-9;
+        return [['Output voltage',log?-n*vt*Math.log1p(v/scale):-scale*Math.expm1(v/(n*vt)),'V'],
+          ['Thermal voltage',1000*vt,'mV']];
+      });
+  }
+  add('window','Window comparator','Two comparators with an active-high indication between the thresholds.',
+    [vin,voltage('Lower limit',0.5),voltage('Upper limit',2)],
+    'Inside when VL < Vin < VH',(v,l,h)=>{
+      check(h>l,'Upper limit must exceed lower limit.');
+      return [['State',v===l||v===h?'At threshold':v<l?'Below':v>h?'Above':'Inside',''],
+        ['Window width',h-l,'V']];
+    });
+  add('peak','Peak detector','Ideal precision peak hold with a resistive discharge path. Ignores diode and amplifier leakage.',
+    [['Peak voltage',5,'V'],r('Discharge R',1000),c('Hold C',100),['Hold time',10,'ms','zero']],
+    'Vheld = Vpeak × exp(−t / RC)',(v,a,b,t)=>{
+      const held=v*Math.exp(-t/(1000*rc(a,b)));
+      return [['Held voltage',held,'V'],['Droop',v-held,'V']];
+    });
+  add('phase-shift','RC phase shift oscillator','Three equal unbuffered high-pass sections. The last shunt resistor feeds the virtual ground. Ideal sustaining gain magnitude is 29.',
+    [r('Section R'),c('Section C')],'f = 1 / (2πRC √6)  ·  Rf = 29R',
+    (a,b)=>[['Frequency',1/(tau*rc(a,b)*Math.sqrt(6)),'Hz'],['Feedback Rf',29*a,'kΩ']]);
+  add('triangle','Triangle wave oscillator','Inverting integrator driven by a symmetric square wave. A Schmitt stage switches at the specified positive and negative peak magnitudes.',
+    [r('Integrator R'),c('Integrator C'),limit,['Triangle peak',4,'V']],
+    'f = Vswing / (4 Vpeak RC)',(a,b,v,p)=>{
+      check(p<v,'Triangle peak must stay within the output swing.');
+      return [['Frequency',v/(4*p*rc(a,b)),'Hz'],['Ramp magnitude',v/rc(a,b),'V/s']];
+    });
+  add('bandwidth','Bandwidth & slew rate','Single-pole voltage feedback op-amp driving a sine wave. Enter noise gain, which is 1 + Rf/Rin for an inverting stage.',
+    [['Gain bandwidth',1,'MHz'],['Noise gain',10,'V/V'],['Slew rate',0.5,'V/µs'],['Output peak',5,'V']],
+    'BW = GBW / NG  ·  fSR = SR / (2π Vpk)',(gbw,ng,s,v)=>{
+      check(ng>=1,'Noise gain must be at least one.');
+      return [['Small-signal bandwidth',gbw*1e6/ng,'Hz'],['Slew limit',s*1e6/(tau*v),'Hz']];
+    });
+
+  group = 'NE555';
+  const ra=r('Charge RA'),rb=r('Discharge RB',47),cap=c('Timing C',100);
+  const duty=['High duty cycle',60,'%'],width=['Pulse width',10,'ms'];
+  const ln2=Math.LN2, ln3=Math.log(3);
+  function wave(high,low) {
+    return [['Frequency',1/(high+low),'Hz'],['High duty cycle',100*high/(high+low),'%'],
+      ['High time',high*1000,'ms'],['Low time',low*1000,'ms'],['Period',(high+low)*1000,'ms']];
+  }
+  for (const diode of [false,true]) {
+    add(diode?'pwm':'astable',diode?'Diode PWM':'Astable oscillator',
+      diode?'Ideal steering diode bypasses RB during charging. Forward voltage affects real timing.':
+      'Classic free-running circuit. The capacitor charges through RA + RB and discharges through RB.',
+      [ra,rb,cap],diode?'tH = ln(2) RA C  ·  tL = ln(2) RB C':'tH = ln(2) (RA + RB) C  ·  tL = ln(2) RB C',
+      (a,b,n)=>wave(ln2*rc(diode?a:a+b,n),ln2*rc(b,n)));
+    add(diode?'design-pwm':'design-astable',diode?'PWM resistor design':'Astable resistor design',
+      diode?'Independent charge and discharge paths with ideal steering diodes.':
+      'Classic oscillator requires duty above 50%. For lower duty use PWM resistor design.',
+      [freq,duty,cap],diode?'RA = D / (f C ln 2)  ·  RB = (1 − D) / (f C ln 2)':
+      'RA = (2D − 1) / (f C ln 2)  ·  RB = (1 − D) / (f C ln 2)',
+      (h,d,n)=>{
+        check(d<100 && (diode || d>50),diode?'Duty must be below 100%.':'Duty must be above 50% and below 100%.');
+        const total=1e6/(ln2*n*h);
+        return [['Charge RA',total*(diode?d/100:(d-50)/50),'kΩ'],['Discharge RB',total*(100-d)/100,'kΩ']];
+      });
+  }
+  add('mono','Monostable pulse','One-shot charging from zero to two-thirds of supply. Release trigger before timeout.',
+    [r('Timing R',100),cap],'t = ln(3) RC',(a,n)=>[['Pulse width',ln3*rc(a,n)*1000,'ms']]);
+  add('design-mono','Pulse resistor design','Calculate the timing resistor for a one-shot pulse.',
+    [width,cap],'R = t / (C ln 3)',(t,n)=>[['Timing resistor',t*1000/(n*ln3),'kΩ']]);
+  add('design-cap','Pulse capacitor design','Calculate the timing capacitor for a one-shot pulse.',
+    [width,r('Timing R',100)],'C = t / (R ln 3)',(t,a)=>[['Timing capacitor',t*1000/(a*ln3),'nF']]);
+  const supply=['Supply voltage',9,'V'];
+  add('bistable','Bistable latch','With RESET held high and standard control voltage. Avoid simultaneous set and reset signals.',
+    [supply,voltage('Trigger',2),voltage('Threshold',1)],'Set below Vcc/3  ·  Reset above 2Vcc/3',
+    (v,t,h)=>{
+      check(t>=0 && h>=0 && t<=v && h<=v,'Inputs must stay between ground and supply.');
+      const set=t<v/3, reset=h>2*v/3;
+      return [['Latch state',set&&reset?'Conflict':set?'Set':reset?'Reset':'Hold',''],
+        ['Trigger level',v/3,'V'],['Threshold level',2*v/3,'V']];
+    });
+  add('vco','Voltage-controlled oscillator','Control pin sets the upper threshold. Lower threshold is half the control voltage.',
+    [supply,['Control voltage',5,'V'],ra,rb,cap],
+    'tH = (RA + RB) C ln((Vcc − Vctrl/2)/(Vcc − Vctrl))',
+    (v,u,a,b,n)=>{
+      check(u<v,'Control voltage must be below supply.');
+      return wave(rc(a+b,n)*Math.log((v-u/2)/(v-u)),ln2*rc(b,n));
+    });
+  add('missing','Missing pulse detector','An external discharge switch restarts the timing capacitor with each pulse. Assumes negligible discharge time.',
+    [freq,r('Timing R',12),cap],'Timeout = ln(3) RC  ·  Margin = timeout − period',
+    (h,a,n)=>{
+      const t=ln3*rc(a,n);
+      return [['Timeout',t*1000,'ms'],['Timing margin',(t-1/h)*1000,'ms'],['Minimum input rate',1/t,'Hz']];
+    });
+  add('ramp','Linear ramp','A constant current charges the timing capacitor from zero to the upper threshold.',
+    [supply,['Charging current',100,'µA'],cap],'t = 2 Vcc C / (3 I)',
+    (v,i,n)=>[['Ramp duration',2*v*n/(3*i),'ms'],['Slope',i/n,'V/ms']]);
+
+  add('symmetric','50% duty oscillator','Output drives the timing capacitor through R with discharge pin open. Assumes rail-to-rail output. Bipolar NE555 output swing can introduce significant duty error or prevent oscillation.',
+    [r('Timing R'),cap],'T = 2 ln(2) RC',(a,b)=>wave(ln2*rc(a,b),ln2*rc(a,b)));
+  add('divider555','Frequency divider','Non-retriggerable one-shot driven by short periodic negative pulses. Choose a timeout between successive triggers. Allow margin for trigger width and recovery.',
+    [freq,['Division factor',3,''],cap],'t = (N − 0.5) / fin  ·  R = t / (ln(3) C)',
+    (h,k,n)=>{
+      check(Number.isInteger(k)&&k>=2,'Use a whole division factor of 2 or more.');
+      const t=(k-0.5)/h;
+      return [['Output frequency',h/k,'Hz'],['Timing resistor',t*1e6/(ln3*n),'kΩ'],['Pulse width',t*1000,'ms']];
+    });
+  add('control-pulse','Control voltage PWM','Externally triggered one-shot with the threshold set by the control pin. Trigger pulse must end before timeout.',
+    [supply,['Control voltage',5,'V'],r('Timing R'),cap,['Trigger rate',500,'Hz']],
+    't = −RC ln(1 − Vctrl/Vcc)  ·  D = t f',
+    (v,u,a,n,h)=>{
+      check(u<v,'Control voltage must be below supply.');
+      const t=-rc(a,n)*Math.log1p(-u/v);
+      check(t*h<1,'Timeout reaches the next trigger. Reduce trigger rate or pulse width.');
+      return [['Duty cycle',100*t*h,'%'],['Pulse width',1000*t,'ms']];
+    });
+
+  group = '3-pin regulators';
+  const adj=['Adjust current',50,'µA','zero'],set=['Set resistor R1',240,'Ω'],
+    reference=['Reference magnitude',1.25,'V'],load=['Load current',100,'mA','zero'],
+    ground=['Ground current',5,'mA','zero'],drop=['Dropout',2,'V','zero'];
+  for (const negative of [false,true]) {
+    const name=negative?'LM337':'LM317 / LM350 / LM338',sign=negative?-1:1;
+    const note='R1 connects OUT to ADJ and R2 connects ADJ to ground. Enter magnitudes. Check minimum load.';
+    add(negative?'lm337':'lm317',name,note,
+      [set,['Adjust resistor R2',720,'Ω','zero'],reference,adj],
+      '|Vout| = Vref (1 + R2/R1) + Iadj R2',(a,b,v,i)=>
+        [['Output voltage',sign*(v*(1+b/a)+i*b/1e6),'V'],['Divider current',1000*v/a,'mA'],
+          ['R2 power',1000*b*(v/a+i/1e6)**2,'mW']]);
+    add(negative?'design-337':'design-317',negative?'LM337 resistor design':'LM317 resistor design',note,
+      [['Target magnitude',5,'V'],set,reference,adj],
+      'R2 = (|Vout| − Vref) / (Vref/R1 + Iadj)',(o,a,v,i)=>{
+        check(o>v,'Target must exceed the reference for a positive R2.');
+        return [['Adjust resistor R2',(o-v)/(v/a+i/1e6),'Ω'],['Output voltage',sign*o,'V']];
+      });
+    add(negative?'79xx':'78xx',negative?'79xx negative regulator':'78xx positive regulator',
+      'Enter voltage magnitudes and data sheet values at the intended load. Output is nominal only in regulation.',
+      [['Input magnitude',12,'V'],['Rated output',5,'V'],load,ground,drop],
+      'P = (|Vin| − |Vout|) Iload + |Vin| Ignd',(v,o,i,q,d)=>{
+        const margin=v-o-d;
+        const rows=[['Headroom after dropout',margin,'V'],['Minimum input',sign*(o+d),'V']];
+        if(margin<0) return [['Regulation','Insufficient input',''],...rows];
+        return [['Output voltage',sign*o,'V'],...rows,['Power loss',((v-o)*i+v*q)/1000,'W'],
+          ['Efficiency',i?100*o*i/(v*(i+q)):0,'%']];
+      });
+  }
+  add('ldo','Adjustable LDO','Standard feedback topology with R1 from OUT to FB and R2 from FB to ground. Assumes negligible bias.',
+    [['Target output',3.3,'V'],['Reference',0.8,'V'],r('Lower R2')],
+    'R1 = R2 × (Vout/Vref − 1)',(o,v,b)=>{
+      check(o>v,'Target must exceed the feedback reference.');
+      return [['Upper R1',b*(o/v-1),'kΩ'],['Divider current',v/b,'mA']];
+    });
+  add('source','LM317 current source','R between OUT and ADJ. Includes adjust current flowing through the load.',
+    [['Target current',20,'mA'],reference,adj,['Load voltage',3,'V','zero'],drop],
+    'R = Vref / (Iload − Iadj)',(i,v,j,l,d)=>{
+      check(i>j/1000,'Load must exceed adjust current.');
+      return [['Sense resistor',1000*v/(i-j/1000),'Ω'],['Resistor power',v*(i-j/1000),'mW'],
+        ['Minimum input',l+v+d,'V']];
+    });
+  add('lift','78xx ground lift','R1 from output to ground pin and R2 from ground pin to system ground.',
+    [['Rated output',5,'V'],['Target output',9,'V'],['Upper R1',500,'Ω'],ground],
+    'R2 = (Vtarget − Vrated)/(Vrated/R1 + Ignd)',(v,o,a,i)=>{
+      check(o>v,'Target must exceed rated output.');
+      return [['Lower R2',(o-v)/(v/a+i/1000),'Ω'],['R1 power',1000*v*v/a,'mW']];
+    });
+  const ambient=['Ambient',25,'°C','signed'],max=['Junction limit',125,'°C','signed'];
+  add('thermal','Junction temperature','Steady-state estimate using absolute voltages and effective junction-to-ambient thermal resistance.',
+    [['Input',12,'V'],['Output',5,'V'],load,ground,ambient,['Thermal resistance',65,'°C/W'],max],
+    'Tj = Ta + P × θJA',(v,o,i,q,t,res,m)=>{
+      check(v>=o,'Input must be at least the output magnitude.');
+      const power=((v-o)*i+v*q)/1000, temp=t+power*res;
+      return [['Junction temperature',temp,'°C'],['Thermal margin',m-temp,'°C'],['Power loss',power,'W'],
+        ['Thermal status',temp>=m?'Limit reached':'Below limit','']];
+    });
+  add('sink','Heat sink sizing','Maximum sink-to-air thermal resistance at steady state. Choose a lower value for margin.',
+    [['Power loss',3,'W'],ambient,max,['Junction to case',4,'°C/W'],['Interface',1,'°C/W','zero']],
+    'θSA = (Tmax − Ta) / P − θJC − θCS',(p,t,m,j,s)=>{
+      const value=(m-t)/p-j-s;
+      check(value>0,'No passive sink meets this budget. Reduce dissipation or thermal resistance.');
+      return [['Maximum θSA',value,'°C/W']];
+    });
+  add('tl431','TL431 shunt regulator','Adjustable shunt with R1 from cathode to REF and R2 from REF to anode. Verify minimum cathode current and stability for the selected device.',
+    [['Target output',5,'V'],['Reference',2.495,'V'],r('Lower R2'),['Reference current',2,'µA','zero']],
+    'R1 = (Vout − Vref) / (Vref/R2 + Iref)',(o,v,b,i)=>{
+      check(o>v,'Output must exceed the reference.');
+      return [['Upper R1',(o-v)/(v/b+i/1000),'kΩ'],['Divider input current',v/b+i/1000,'mA']];
+    });
+  add('shunt-feed','Shunt series resistor','Choose a feed resistor that supplies the maximum load including divider current and the minimum shunt bias. Verify no-load dissipation at maximum input.',
+    [['Minimum input',9,'V'],['Maximum input',12,'V'],['Output voltage',5,'V'],
+      ['Maximum load',10,'mA'],['Minimum shunt bias',1,'mA']],
+    'Rmax = (Vin,min − Vout) / (Iload,max + Ibias)',(v,h,o,i,j)=>{
+      check(h>=v&&v>o,'Minimum input must exceed output and cannot exceed maximum input.');
+      const a=(v-o)/(i+j);
+      return [['Maximum feed resistor',a*1000,'Ω'],['Peak shunt power',o*(h-o)/a,'mW'],
+        ['Peak resistor power',(h-o)**2/a,'mW']];
+    });
+  add('fixed-ldo','Fixed LDO headroom','Check a fixed low-dropout regulator such as the 1117 family at worst-case supply, load and temperature. Enter peak-to-peak ripple centered on the nominal input.',
+    [['Nominal input',5,'V'],['Ripple',200,'mV','zero'],['Rated output',3.3,'V'],['Worst-case dropout',1.2,'V','zero']],
+    'Margin = Vin − Vripple / 2 − Vout − Vdrop',(v,p,o,d)=>{
+      const margin=v-p/2000-o-d;
+      return [['Headroom',margin,'V'],['Minimum nominal input',o+d+p/2000,'V'],
+        ['Regulation',margin<0?'Insufficient input':'Within budget','']];
+    });
+
+  function calculate(tool, inputs) {
+    tool.fields.forEach(([label,,,kind],index)=>{
+      const x=inputs[index];
+      check(Number.isFinite(x),'Enter a number for '+label+'.');
+      if(kind!=='signed') check(kind==='zero'?x>=0:x>0,label+(kind==='zero'?' cannot be negative.':' must be positive.'));
+    });
+    const rows=tool.solve(...inputs);
+    check(rows.every(([,value])=>typeof value==='string'||Number.isFinite(value)),'Result outside numeric range.');
+    return rows;
+  }
+  const realized={
+    divider:([v,,a],[b])=>[['Output',v*b/(a+b),'V']],
+    led:([v,f],[a])=>[['Current',1000*(v-f)/a,'mA'],['Power',1000*(v-f)**2/a,'mW']],
+    'design-inv':([,g],[f])=>[['Gain',-f/g,'V/V']],
+    'design-non':([,g],[f])=>[['Gain',1+f/g,'V/V']],
+    'design-mono':([,n],[a])=>[['Pulse width',ln3*rc(a,n)*1000,'ms']],
+    'design-astable':([,,n],[a,b])=>wave(ln2*rc(a+b,n),ln2*rc(b,n)).slice(0,2),
+    'design-pwm':([,,n],[a,b])=>wave(ln2*rc(a,n),ln2*rc(b,n)).slice(0,2),
+    source:([,v,j],[a])=>[['Current',v*1000/a+j/1000,'mA']],
+    ldo:([,v,b],[a])=>[['Output',v*(1+a/b),'V']],
+    tl431:([,v,b,i],[a])=>[['Output',v*(1+a/b)+i*a/1000,'V']],
+    lift:([v,,a,i],[b])=>[['Output',v+b*(v/a+i/1000),'V']],
+    'shunt-feed':([v,h,o],[a])=>[['Available at low input',1000*(v-o)/a,'mA'],
+      ['Peak resistor power',1000*(h-o)**2/a,'mW']]
+  };
+  for(const n of [317,337]){
+    realized['design-'+n]=([,a,v,i],[b])=>[[ 'Output',(n===317?1:-1)*(v*(1+b/a)+i*b/1e6),'V']];
+  }
+  return {catalog,calculate,realized};
+})();
+if (typeof module !== 'undefined') module.exports = circuits;
