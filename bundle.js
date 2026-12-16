@@ -1,11 +1,19 @@
 'use strict';
 const {readFileSync}=require('node:fs');
-const {join}=require('node:path');
+const {join,dirname}=require('node:path');
 const read=name=>readFileSync(join(__dirname,name),'utf8');
+function stylesheet(file){
+  return read(file).replace(/url\((fonts\/[\w-]+\.woff2)\)/g,(_,font)=>{
+    const data=readFileSync(join(__dirname,dirname(file),font)).toString('base64');
+    return 'url(data:font/woff2;base64,'+data+')';
+  });
+}
+const scripts=[];
 const html=read('index.html')
-  .replace('<link rel="stylesheet" href="style.css">',()=>'<style>\n'+read('style.css')+'</style>')
-  .replace(/<script defer src="([\w.-]+)"><\/script>/g,(_,file)=>'<script>\n'+read(file)+'</script>');
-// Inline scripts need the document to be parsed first.
-const scripts=html.match(/<script>[\s\S]*?<\/script>/g);
-process.stdout.write(html.replace(/<script>[\s\S]*?<\/script>/g,'')
-  .replace('</body>',()=>scripts.join('\n')+'\n</body>'));
+  .replace(/<link rel="stylesheet" href="([^"]+)">/g,(_,file)=>'<style>\n'+stylesheet(file)+'</style>')
+  .replace(/<script defer src="([^"]+)"><\/script>/g,(_,file)=>{
+    scripts.push('<script>\n'+read(file).replace(/<\/script/gi,'<\\/script')+'\n</script>');
+    return '';
+  });
+const license='<!-- KaTeX\n'+read('vendor/katex/LICENSE')+'-->';
+process.stdout.write(html.replace('</body>',()=>license+'\n'+scripts.join('\n')+'\n</body>'));

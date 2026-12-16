@@ -101,7 +101,10 @@ tr:last-child td{border:0}
 button.match:hover{text-decoration:underline}
 .hint .match{margin-top:5px}
 .invalid{color:var(--ink);border-color:#d58245}
-.formula code{display:block;margin:12px 0;background:var(--bg);padding:14px;border-radius:9px;overflow-wrap:anywhere}
+.equations{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:18px 40px;margin:14px 0;background:var(--bg);padding:18px 10px;border-radius:9px}
+.equations .katex-display{margin:0;max-width:100%;overflow-x:auto;padding:5px 0}
+.equations .katex-display>.katex{width:max-content;padding:0 4px}
+@media(max-width:480px){.formula{padding-inline:9px}.equations{font-size:13px;padding-inline:3px}}
 .formula p{font-size:14px}
 @media(max-width:1020px){
   :root{--side:246px}
@@ -173,3 +176,15 @@ body:has(dialog[open]){overflow:hidden}
   #diagram{padding:14px 9px}
   #zoom{padding:16px}
 }
+
+.equations{display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding-block:0}
+.equation{padding:17px 0}
+.equation+.equation{border-top:1px solid var(--line)}
+.equations .katex-display>.katex{margin-inline:auto}
+.copy-row{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:14px}
+.copy-row button{background:var(--panel);border:1px solid var(--line);border-radius:8px;font-weight:550;font-size:13px;padding:8px 11px;gap:6px}
+.copy-row svg{width:16px;height:16px}
+.copy-row button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.copy-row button:disabled{opacity:.5;cursor:default}
+#copy-status{font-size:14px;color:var(--accent)}
+#manual-copy{width:100%;min-height:72px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}

@@ -306,7 +306,7 @@ function schematic(tool,values,rows,{fmt,standard,series}){
       wire(85,342,'H400');h(400,542,342,'R','');
       wire(542,342,'V186H594M542 186V80');dot(542,186);
       h(542,737,80,'R','');wire(737,80,'V216');dot(737,216);
-      caption='Equal R values give Vfull = 2 × Vhalf − Vin. RL discharges the half-wave node.';
+      caption='Equal $R$ values give $V_{\\mathrm{full}}=2V_{\\mathrm{half}}-V_{\\mathrm{in}}$. $R_L$ discharges the half-wave node.';
     }else if(id==='triangle'){
       width=806;height=412;
       amp(232,170);amp(575,200,true);
@@ -319,7 +319,7 @@ function schematic(tool,values,rows,{fmt,standard,series}){
       h(538,727,70,'Rf','');wire(727,70,'V357H40V140M685 200H727');
       dot(727,200);pin(727,357,'Square','±'+input(2),'end',true);
       height=430;
-      caption='Set Rin / Rf to '+fmt(values[3]/values[2])+' for the specified switching thresholds.';
+      caption='Set $R_{\\mathrm{in}}/R_f='+fmt(values[3]/values[2])+'$ for the specified switching thresholds.';
     }else throw Error('Unknown amplifier circuit');
   }
   function timer(){

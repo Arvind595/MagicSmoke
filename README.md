@@ -39,3 +39,15 @@ These tools cover common configurations. Device-specific variants and arbitrary 
 - app.js renders the catalog, results and settings.
 - Run `node --test test.js` with Node 20 or later. Tests use only built-in modules.
 - Run `node bundle.js > ../MagicSmoke-v0.3.html` to rebuild a portable single-file copy from the source.
+
+## Equations
+
+Each calculator stores its display equations as an array of LaTeX strings in circuits.js. Use JavaScript raw template literals to preserve backslashes. Notes and captions support inline math between dollar signs. The local KaTeX 0.16.22 distribution in vendor/katex includes the MIT license and WOFF2 fonts. Keep that directory with the app when deploying the source. The single-file build embeds the renderer, fonts and license for offline use.
+
+## Copying equations
+
+Each equation has three actions. **Copy LaTeX** copies the symbolic expression without math delimiters. **LaTeX with values** substitutes the current inputs and includes numeric scale factors for the indicated units. **Copy Excel** copies a formula starting with `=` for a single cell. Values are embedded as numbers, so copy again after an input change. The button indicates the result unit. Percentage outputs are on a 0–100 scale and should use General or Number formatting.
+
+Excel formulas use English function names, decimal points and commas between function arguments. Regional Excel settings may require translation. If the browser blocks copying, use the selected text in the fallback field. Invalid inputs leave symbolic copying available.
+
+The templates in exports.js follow the field order in circuits.js. Keep them aligned when changing the calculators.

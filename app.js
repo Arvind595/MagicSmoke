@@ -17,6 +17,7 @@ const paths={
   '3-pin regulators':'M5 4h14v11H5ZM8 15v6m4-6v6m4-6v6M10 8h4',
   reset:'M4 5v6h6M4 11a8 8 0 1 1 2 7',
   arrow:'M9 6l6 6-6 6',
+  copy:'M9 9h11v12H9zM5 15H3V3h11v2',
   formula:'M3 18h3L10 6h4m-10 6h7m3 1 6 7m-6 0 6-7',
   check:'M4 12l5 5L20 6',
 };
@@ -195,14 +196,71 @@ function realized(values,rows){
   return `<div class="realized"><b>With ${prefs.series} output parts</b>${results.map(([label,x,u])=>
     `<div>${label} <b>${fmt(x)} ${u}</b></div>`).join('')}</div>`;
 }
+function typeset(tex,displayMode=false){
+  return katex.renderToString(tex,{displayMode,strict:'error',trust:false});
+}
+function inlineMath(text){
+  return text.replace(/\$([^$]+)\$/g,(_,tex)=>typeset(tex));
+}
 function renderDiagram(values,rows){
   const standard=active.id==='series'?ohms(preferred.match(values[0],prefs.series,prefs.rule).value):null;
   const {svg,caption,extra}=schematic(active,values,rows,{fmt,standard,series:prefs.series});
   $('#drawing').innerHTML=`<div class="paper">${svg}</div>
     ${extra.length?'<div class="parameters">'+extra.map(([name,value])=>
       `<span>${name} <b>${value}</b></span>`).join('')+'</div>':''}
-    ${caption?'<p>'+caption+'</p>':''}`;
+    ${caption?'<p>'+inlineMath(caption)+'</p>':''}`;
   $('#diagram').hidden=false;
+}
+function formulaPanel(){
+  const items=equationExports(active);
+  return items.map(({symbolic,unit,label},i)=>`
+    <div class="equation">
+      ${typeset(symbolic,true)}
+      <div class="copy-row" role="group" aria-label="Copy equation ${i+1}">
+        ${label?'<b>'+label+'</b>':''}
+        <button data-copy="symbolic" data-row="${i}">${icon('copy')} Copy LaTeX</button>
+        <button data-copy="numeric" data-row="${i}">${icon('copy')} LaTeX with values</button>
+        <button data-copy="excel" data-row="${i}">${icon('copy')} Copy Excel${unit?' ('+unit+')':''}</button>
+      </div>
+    </div>`).join('');
+}
+function refreshCopies(values,standard){
+  const panel=$('.equations');
+  const entries=equationExports(active,values,standard);
+  for(const button of panel.querySelectorAll('[data-copy]')){
+    const text=entries[button.dataset.row][button.dataset.copy];
+    button.disabled=!text;
+    button.onclick=()=>copyEquation(button,text);
+  }
+  $('#copy-status').textContent=values?'':'Enter valid inputs to copy values or Excel formulas.';
+  $('#manual-copy').hidden=true;
+  $('#manual-copy').value='';
+}
+async function copyEquation(button,text){
+  const status=$('#copy-status');
+  const field=$('#manual-copy');
+  const current=button.onclick;
+  status.textContent='';
+  field.hidden=true;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    if(!button.isConnected||button.onclick!==current) return;
+    field.hidden=false;
+    field.value=text;
+    field.focus();
+    field.select();
+    let copied=false;
+    try {copied=document.execCommand('copy');} catch {}
+    if(!copied){
+      status.textContent='Select and copy the formula below.';
+      return;
+    }
+    field.hidden=true;
+    button.focus();
+  }
+  if(button.onclick===current) status.textContent=button.dataset.copy==='excel'?
+    'Excel formula copied. Paste into one cell.':'LaTeX copied. Paste into a math editor.';
 }
 function update(){
   const inputs=[...document.querySelectorAll('#fields input')];
@@ -215,6 +273,7 @@ function update(){
   try {
     const rows=calculate(active,values);
     renderDiagram(values,rows);
+    refreshCopies(values,finderMode?preferred.match(values[0],prefs.series,prefs.rule).value:undefined);
     if(finderMode){
       $('#output').innerHTML=finder(values[0]);
       return;
@@ -224,6 +283,7 @@ function update(){
       `<div class="result"><span>${label}</span><b>${typeof x==='number'?fmt(x)+' '+unit:x}</b>
       ${suggestion(x,unit)}</div>`).join('')}${realized(values,rows)}</section>`;
   } catch (e) {
+    refreshCopies(null);
     $('#diagram').hidden=true;
     $('#drawing').replaceChildren();
     $('#output').innerHTML='<section class="invalid"></section>';
@@ -238,7 +298,7 @@ const notes={
 };
 function toolPage(){
   const finderMode=active.id==='series';
-  $('#main').innerHTML=`<div class="intro"><h1>${active.title}</h1><p>${active.note}</p></div>
+  $('#main').innerHTML=`<div class="intro"><h1>${active.title}</h1><p>${inlineMath(active.note)}</p></div>
     <div class="grid"><section class="inputs"><div class="row"><h2>Inputs</h2><button id="reset">${icon('reset')} Reset</button></div>
     <div id="fields">${active.fields.map(([name,value,unit],i)=>`
       <div class="field"><label for="i${i}">${name}</label>
@@ -260,7 +320,9 @@ function toolPage(){
       </div><div id="detail"></div>
     </dialog>
     <div id="comparison"></div>
-    <section class="formula"><h2>${icon('formula')} Formula</h2><code>${active.formula}</code><p>${notes[active.group]}</p></section>`;
+    <section class="formula"><h2>${icon('formula')} Formula</h2><div class="equations">${formulaPanel()}</div>
+    <div id="copy-status" role="status"></div>
+    <textarea id="manual-copy" readonly hidden aria-label="Formula to copy"></textarea><p>${notes[active.group]}</p></section>`;
   $('#expand').onclick=()=>{
     $('#detail').innerHTML=$('#drawing').innerHTML;
     $('#zoom').showModal();

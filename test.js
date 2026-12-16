@@ -148,3 +148,40 @@ test('Design diagrams label calculated components and preserve polarities',()=>{
   assert.match(render('79xx',12,5,100,5,2),/>−12 V</);
   assert.match(render('sink',3,25,125,4,1),/>25 °C</);
 });
+
+test('All display and inline equations compile as strict LaTeX',()=>{
+  const katex=require('./vendor/katex/katex.min.js');
+  for(const tool of catalog){
+    const {caption}=diagram(tool,tool.fields.map(f=>f[1]));
+    const inline=[...([tool.note,caption].join(' ')).matchAll(/\$([^$]+)\$/g)].map(m=>m[1]);
+    assert.ok(Array.isArray(tool.formula)&&tool.formula.length,tool.id);
+    for(const tex of [...tool.formula,...inline]){
+      const markup=katex.renderToString(tex,{strict:'error'});
+      assert.match(markup,/<math /,tool.id);
+    }
+  }
+});
+
+const exportEquations=require('./exports');
+test('Every formula offers symbolic LaTeX, substituted LaTeX and Excel',()=>{
+  const katex=require('./vendor/katex/katex.min.js');
+  for(const tool of catalog){
+    const values=tool.fields.map(f=>f[1]);
+    const entries=exportEquations(tool,values,4700);
+    assert.equal(entries.length,tool.id.startsWith('schmitt-')?2:tool.formula.length);
+    for(const {symbolic,numeric,excel} of entries){
+      for(const tex of [symbolic,numeric]) katex.renderToString(tex,{strict:'error'});
+      assert.ok(excel.startsWith('='),tool.id);
+      assert.doesNotMatch(excel.replace(/"[^"]*"/g,''),/[a-z]|NaN|Infinity/);
+    }
+    assert.ok(exportEquations(tool,null).every(e=>e.symbolic&&!e.excel&&!e.numeric));
+  }
+});
+test('Copied formulas reflect signs, unit conversions and preferred parts',()=>{
+  const copy=(id,v,r)=>exportEquations(catalog.find(t=>t.id===id),v,r);
+  assert.equal(copy('series',[4730],4700)[0].excel,'=(4700-4730)/4730*100');
+  assert.equal(copy('inverting',[-2,10,47])[1].excel,'=-47/10*(-2)');
+  assert.equal(copy('mono',[100,10])[0].excel,'=100*10*LN(3)/1000');
+  assert.equal(copy('schmitt-inv',[-12,12,0,10,47])[1].excel,'=0+((-12)-0)*10/(47+10)');
+  assert.match(copy('series',[1e-7],1e-7)[0].numeric,/\\times 10/);
+});
