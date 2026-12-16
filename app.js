@@ -210,6 +210,7 @@ function renderDiagram(values,rows){
     ${extra.length?'<div class="parameters">'+extra.map(([name,value])=>
       `<span>${name} <b>${value}</b></span>`).join('')+'</div>':''}
     ${caption?'<p>'+inlineMath(caption)+'</p>':''}`;
+  $('#drawing').dataset.caption=caption;
   $('#diagram').hidden=false;
 }
 function formulaPanel(){
@@ -270,11 +271,31 @@ function update(){
   const finderMode=active.id==='series';
   if(finderMode) values[0]*=scales[$('#unit').value];
   $('#xlsx-status').textContent='';
+  $('#pdf-status').textContent='';
   $('#comparison').innerHTML='';
   document.querySelectorAll('.hint').forEach(el=>el.replaceChildren());
   try {
     const rows=calculate(active,values);
     renderDiagram(values,rows);
+    const report=$('#pdf');
+    report.disabled=false;
+    report.onclick=async()=>{
+      const status=$('#pdf-status');
+      const handler=report.onclick;
+      report.disabled=true;
+      status.textContent='Preparing PDF…';
+      try {
+        const data=reportSnapshot(tool,values,rows);
+        const doc=await calculatorReport(data);
+        doc.save('MagicSmoke-'+tool.id+'.pdf');
+        if(report.onclick===handler) status.textContent='PDF ready.';
+      } catch(error) {
+        console.error(error);
+        if(report.onclick===handler) status.textContent='PDF export failed. Please try again.';
+      } finally {
+        if(report.onclick===handler) report.disabled=false;
+      }
+    };
     const download=$('#xlsx');
     const tool=active;
     download.disabled=false;
@@ -308,6 +329,8 @@ function update(){
       `<div class="result"><span>${label}</span><b>${typeof x==='number'?fmt(x)+' '+unit:x}</b>
       ${suggestion(x,unit)}</div>`).join('')}${realized(values,rows)}</section>`;
   } catch (e) {
+    $('#pdf').disabled=true;
+    $('#pdf').onclick=null;
     $('#xlsx').disabled=true;
     $('#xlsx').onclick=null;
     refreshCopies(null);
@@ -333,7 +356,9 @@ function toolPage(){
       ${finderMode?'<select id="unit" aria-label="Resistance unit">'+Object.keys(scales).map(u=>'<option '+(u===unit?'selected':'')+'>'+u+'</option>').join('')+'</select>':'<span>'+unit+'</span>'}
       </div><div class="hint" id="hint${i}"></div></div>`).join('')}</div>
     ${finderMode?select('series','E-series','')+select('rule','Selection',''):''}
-    <button class="primary" id="xlsx">${icon('download')} Export to Excel</button>
+    <div class="downloads"><button class="primary" id="pdf">${icon('download')} Export to PDF</button>
+    <button class="primary" id="xlsx">${icon('download')} Export to Excel</button></div>
+    <div id="pdf-status" role="status"></div>
     <div id="xlsx-status" role="status"></div>
     <a class="shortcut" href="#settings">${icon('settings')}${finderMode?'Tool settings':prefs.series+' · '+labels[prefs.rule]+' · Settings'}</a></section>
     <div class="readouts">

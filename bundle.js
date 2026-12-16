@@ -16,5 +16,6 @@ const html=read('index.html')
     scripts.push('<script>\n'+read(file).replace(/<\/script/gi,'<\\/script')+'\n</script>');
     return '';
   });
-const license='<!-- KaTeX\n'+read('vendor/katex/LICENSE')+'\nExcelJS\n'+read('vendor/exceljs/LICENSE')+'-->';
+const license='<!-- KaTeX\n'+read('vendor/katex/LICENSE')+'\nExcelJS\n'+read('vendor/exceljs/LICENSE')+
+  ['MathJax','jsPDF','DejaVu'].map(name=>'\n'+name+'\n'+read('vendor/pdf/'+name+'-LICENSE')).join('')+'-->';
 process.stdout.write(html.replace('</body>',()=>license+'\n'+scripts.join('\n')+'\n</body>'));

@@ -200,3 +200,8 @@ body:has(dialog[open]){overflow:hidden}
 #install-panel h3{margin:20px 0 0;font-size:16px}
 #install-panel p{font-size:14px}
 #install-panel .primary{width:100%}
+.downloads{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:9px;margin-top:20px}
+.downloads .primary{margin:0;padding-inline:8px}
+.downloads #xlsx{background:var(--tint);color:var(--accent)}
+.downloads #xlsx:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+#pdf-status{font-size:13px;color:var(--soft);margin-top:6px}

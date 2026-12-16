@@ -65,3 +65,11 @@ Serve the project folder over HTTPS or localhost. Keep all assets under the same
 **Download offline HTML** saves a self-contained copy for compatible browsers. Opening a local file does not enable browser installation or automatic updates.
 
 After editing the app, run `node build.js` to regenerate offline.html and the versioned offline asset list before deploying. Close existing app windows to let a new service worker activate.
+
+## PDF reports
+
+Select **Export to PDF** below the inputs to download the current calculator as an A4 report. Each export captures a snapshot of the active inputs, units, calculated results, labeled schematic, symbolic equations and numeric substitutions. The finder includes the chosen resistor series and rounding mode. Invalid inputs disable export. The report uses a light print layout independently of the screen theme.
+
+Reports are generated in the browser without uploading data. Headings and tables are selectable PDF text. MathJax renders the equations from the same LaTeX as the copy controls. The diagrams and typeset equations are embedded at print resolution. Conversion factors in substituted equations account for the input and result units.
+
+The local PDF dependencies in vendor/pdf are jsPDF 4.2.0, MathJax 3.2.2 (TeX to SVG) and subsets of DejaVu Sans regular and bold. Their licenses are included in that directory and the standalone build.
