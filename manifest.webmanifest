@@ -1,16 +1,14 @@
 {
-  "id": "./",
-  "name": "MagicSmoke Electronics Calculators",
-  "short_name": "MagicSmoke",
-  "description": "A quick calculation workspace for electronics design.",
-  "start_url": "./",
-  "scope": "./",
-  "display": "standalone",
-  "background_color": "#f7f7ff",
-  "theme_color": "#f7f7ff",
-  "icons": [
-    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "./icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  "name":"MagicSmoke Electronics Toolkit",
+  "short_name":"MagicSmoke",
+  "id":"./",
+  "scope":"./",
+  "start_url":"./index.html",
+  "display":"standalone",
+  "theme_color":"#5543db",
+  "background_color":"#f5f6fa",
+  "icons":[
+    {"src":"icon-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
   ]
 }

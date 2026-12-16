@@ -105,7 +105,7 @@ const equationExports=(()=>{
     const suffix=unit&&unit!=='V/V'?'\\,['+(units[unit]||'\\mathrm{'+unit+'}')+']':'';
     return lhs+suffix+'='+math(expr);
   }
-  return function exportsFor(tool,values,standard){
+  function exportsFor(tool,values,standard){
     const inputs=values&&[...values,standard];
     return templates[tool.id].map(([expr,unit,label],index)=>{
       let symbolic=tool.formula[index];
@@ -120,5 +120,7 @@ const equationExports=(()=>{
         numeric:numericTex(tool.id,index,symbolic,code,inputs,unit)};
     });
   };
+  exportsFor.expressions=id=>templates[id].map(row=>row[0]);
+  return exportsFor;
 })();
 if(typeof module!=='undefined') module.exports=equationExports;

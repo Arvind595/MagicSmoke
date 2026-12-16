@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#5543db">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>MagicSmoke • Electronics toolkit</title>
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 <link rel="stylesheet" href="style.css">
@@ -11,6 +14,9 @@
 <script defer src="circuits.js"></script>
 <script defer src="schematics.js"></script>
 <script defer src="exports.js"></script>
+<script defer src="vendor/exceljs/exceljs.min.js"></script>
+<script defer src="workbook.js"></script>
+<script defer src="install.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
@@ -25,6 +31,7 @@
   <label class="search"><span data-icon="search"></span><input id="query" type="search" placeholder="Search tools" aria-label="Search tools"><kbd>/</kbd></label>
   <div class="eyebrow nav-title">Calculators</div>
   <nav id="catalog"></nav>
+  <button class="navrow" id="get-app"><span data-icon="download"></span>Get the app</button>
   <a href="#settings" id="settings-link" class="navrow"><span data-icon="settings"></span>Settings</a>
 </aside>
 <button aria-label="Close navigation" id="shade" hidden></button>
@@ -36,5 +43,17 @@
   </header>
   <main id="main"></main>
 </div>
+<dialog id="install-panel" aria-labelledby="install-title">
+  <div class="row"><h2 id="install-title">Get MagicSmoke</h2><button aria-label="Close" data-icon="close" id="dismiss-install"></button></div>
+  <p id="install-status" role="status"></p>
+  <button hidden class="primary" id="install-now">Install app</button>
+  <div id="install-help">
+    <h3>iPhone and iPad</h3>
+    <p>In Safari, open Share and choose Add to Home Screen. Enable Open as Web App if shown.</p>
+    <h3>Android and desktop</h3>
+    <p>Open the Chrome or Edge menu and choose Install app or Add to Home screen. On Mac, Safari also offers File → Add to Dock.</p>
+  </div>
+  <a id="portable" class="primary" href="offline.html" download="MagicSmoke.html">Download offline HTML</a>
+</dialog>
 </body>
 </html>

@@ -185,3 +185,25 @@ test('Copied formulas reflect signs, unit conversions and preferred parts',()=>{
   assert.equal(copy('schmitt-inv',[-12,12,0,10,47])[1].excel,'=0+((-12)-0)*10/(47+10)');
   assert.match(copy('series',[1e-7],1e-7)[0].numeric,/\\times 10/);
 });
+
+const calculatorBook=require('./workbook');
+test('Excel exports keep input cells editable and use formulas for every result',async()=>{
+  for(const tool of catalog){
+    const values=tool.fields.map(f=>f[1]);
+    const book=calculatorBook.build(tool,values);
+    const sheet=book.getWorksheet('Calculator');
+    values.forEach((n,i)=>assert.equal(sheet.getCell('B'+(5+i)).value,n));
+    const count=tool.id==='series'?4:calculate(tool,values).length;
+    for(let i=0;i<count;i++){
+      const cell=sheet.getCell('B'+(14+i));
+      assert.match(cell.formula,/B5/,tool.id);
+      assert.doesNotMatch(cell.formula,/undefined|@\d/);
+    }
+    assert.ok((await book.xlsx.writeBuffer()).length>1000);
+  }
+});
+test('Excel finder keeps the selected series and rounding rule',()=>{
+  const book=calculatorBook.build(catalog.find(t=>t.id==='series'),[4730],{series:'E12',rule:'up'});
+  assert.equal(book.getWorksheet('Calculator').getCell('B14').result,5600);
+  assert.equal(book.getWorksheet('Preferred').rowCount,15);
+});

@@ -18,6 +18,7 @@ const paths={
   reset:'M4 5v6h6M4 11a8 8 0 1 1 2 7',
   arrow:'M9 6l6 6-6 6',
   copy:'M9 9h11v12H9zM5 15H3V3h11v2',
+  download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
   formula:'M3 18h3L10 6h4m-10 6h7m3 1 6 7m-6 0 6-7',
   check:'M4 12l5 5L20 6',
 };
@@ -268,11 +269,35 @@ function update(){
   drafts.set(active.id,{inputs:inputs.map(el=>el.value),unit:$('#unit')?.value});
   const finderMode=active.id==='series';
   if(finderMode) values[0]*=scales[$('#unit').value];
+  $('#xlsx-status').textContent='';
   $('#comparison').innerHTML='';
   document.querySelectorAll('.hint').forEach(el=>el.replaceChildren());
   try {
     const rows=calculate(active,values);
     renderDiagram(values,rows);
+    const download=$('#xlsx');
+    const tool=active;
+    download.disabled=false;
+    download.onclick=async()=>{
+      const status=$('#xlsx-status');
+      download.disabled=true;
+      status.textContent='Creating workbook…';
+      try {
+        const file=await calculatorBook.build(tool,values,prefs).xlsx.writeBuffer();
+        const link=document.createElement('a');
+        link.href=URL.createObjectURL(new Blob([file],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+        link.download='MagicSmoke-'+tool.id+'.xlsx';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+        status.textContent='Edit the blue input cells in Excel.';
+      } catch {
+        status.textContent='Workbook export failed. Please try again.';
+      } finally {
+        download.disabled=$('#diagram')?.hidden;
+      }
+    };
     refreshCopies(values,finderMode?preferred.match(values[0],prefs.series,prefs.rule).value:undefined);
     if(finderMode){
       $('#output').innerHTML=finder(values[0]);
@@ -283,6 +308,8 @@ function update(){
       `<div class="result"><span>${label}</span><b>${typeof x==='number'?fmt(x)+' '+unit:x}</b>
       ${suggestion(x,unit)}</div>`).join('')}${realized(values,rows)}</section>`;
   } catch (e) {
+    $('#xlsx').disabled=true;
+    $('#xlsx').onclick=null;
     refreshCopies(null);
     $('#diagram').hidden=true;
     $('#drawing').replaceChildren();
@@ -306,6 +333,8 @@ function toolPage(){
       ${finderMode?'<select id="unit" aria-label="Resistance unit">'+Object.keys(scales).map(u=>'<option '+(u===unit?'selected':'')+'>'+u+'</option>').join('')+'</select>':'<span>'+unit+'</span>'}
       </div><div class="hint" id="hint${i}"></div></div>`).join('')}</div>
     ${finderMode?select('series','E-series','')+select('rule','Selection',''):''}
+    <button class="primary" id="xlsx">${icon('download')} Export to Excel</button>
+    <div id="xlsx-status" role="status"></div>
     <a class="shortcut" href="#settings">${icon('settings')}${finderMode?'Tool settings':prefs.series+' · '+labels[prefs.rule]+' · Settings'}</a></section>
     <div class="readouts">
       <section id="diagram"><div class="row"><h2>Schematic</h2>

@@ -10,10 +10,11 @@ function stylesheet(file){
 }
 const scripts=[];
 const html=read('index.html')
+  .replace(/<link rel="(manifest|apple-touch-icon)"[^>]+>/g,'')
   .replace(/<link rel="stylesheet" href="([^"]+)">/g,(_,file)=>'<style>\n'+stylesheet(file)+'</style>')
   .replace(/<script defer src="([^"]+)"><\/script>/g,(_,file)=>{
     scripts.push('<script>\n'+read(file).replace(/<\/script/gi,'<\\/script')+'\n</script>');
     return '';
   });
-const license='<!-- KaTeX\n'+read('vendor/katex/LICENSE')+'-->';
+const license='<!-- KaTeX\n'+read('vendor/katex/LICENSE')+'\nExcelJS\n'+read('vendor/exceljs/LICENSE')+'-->';
 process.stdout.write(html.replace('</body>',()=>license+'\n'+scripts.join('\n')+'\n</body>'));

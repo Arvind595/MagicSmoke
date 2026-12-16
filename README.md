@@ -51,3 +51,17 @@ Each equation has three actions. **Copy LaTeX** copies the symbolic expression w
 Excel formulas use English function names, decimal points and commas between function arguments. Regional Excel settings may require translation. If the browser blocks copying, use the selected text in the fallback field. Invalid inputs leave symbolic copying available.
 
 The templates in exports.js follow the field order in circuits.js. Keep them aligned when changing the calculators.
+
+## Editable Excel workbooks
+
+Select **Export to Excel** on any valid calculator. The .xlsx file contains current inputs in blue cells starting at B5. Results start at B14 and reference those cells. Use the indicated units, including percentages as numbers from 0 to 100. Excel should use automatic calculation. The resistor finder uses ohms and preserves the series and rounding rule chosen at export. Its hidden Preferred sheet contains the lookup values. No macros, network connection or add-ins are needed.
+
+ExcelJS 4.4.0 is bundled locally under vendor/exceljs with its MIT license. workbook.js maps the calculator outputs to Excel formulas. Run the tests and compare recalculated Excel results after changing the calculation definitions.
+
+## Install or download MagicSmoke
+
+Serve the project folder over HTTPS or localhost. Keep all assets under the same path, including manifest.webmanifest, sw.js, assets.js, both PNG icons, offline.html and vendor. Use **Get the app** in the sidebar. Install from the browser prompt when offered. On iPhone or iPad, use Safari's Share menu and Add to Home Screen. Once the offline cache is ready the installed app can reopen without a connection. Some browsers do not offer app installation.
+
+**Download offline HTML** saves a self-contained copy for compatible browsers. Opening a local file does not enable browser installation or automatic updates.
+
+After editing the app, run `node build.js` to regenerate offline.html and the versioned offline asset list before deploying. Close existing app windows to let a new service worker activate.

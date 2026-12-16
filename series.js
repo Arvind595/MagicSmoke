@@ -28,6 +28,6 @@ const preferred = (() => {
     return {value, below:candidates[pick-1], above:candidates[pick+1],
       error:exact ? 0 : 100*(value-target)/target};
   }
-  return {names:Object.keys(tables), match};
+  return {names:Object.keys(tables), match, decade:name=>tables[name].map(v=>v/tables[name][0])};
 })();
 if (typeof module !== 'undefined') module.exports = preferred;

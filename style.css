@@ -188,3 +188,15 @@ body:has(dialog[open]){overflow:hidden}
 .copy-row button:disabled{opacity:.5;cursor:default}
 #copy-status{font-size:14px;color:var(--accent)}
 #manual-copy{width:100%;min-height:72px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+
+.primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#5543db;color:white;border-radius:9px;font-weight:600;padding:12px 16px;margin-top:20px;font-size:14px}
+.primary:hover{background:#4434a8;color:white}
+.primary:disabled{opacity:.5;cursor:default}
+#xlsx{width:100%}
+#xlsx-status{font-size:13px;color:var(--soft);margin-top:6px}
+#get-app{border-radius:0;border-top:1px solid var(--line);padding:16px 24px}
+#install-panel{width:min(92vw,455px);padding:26px;color:var(--ink);background:var(--panel);border-radius:18px;border:none}
+#install-panel::backdrop{background:#10142799}
+#install-panel h3{margin:20px 0 0;font-size:16px}
+#install-panel p{font-size:14px}
+#install-panel .primary{width:100%}
