@@ -1,5 +1,9 @@
 # MagicSmoke changelog
 
+## v0.6
+
+- Labels in the band-pass filter and linear ramp drawings no longer touch a line, and the enlarge button stays clear of labels on narrow phones.
+
 ## v0.5
 
 - Added 14 everyday calculators in two new categories and among the resistors: Ohm’s law and power, series and parallel resistors and capacitors, voltage divider output, a three-resistor divider, capacitive and inductive reactance, LC resonance, RC charge and discharge, PCB trace width to IPC-2221, wire voltage drop and battery life.

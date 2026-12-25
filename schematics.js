@@ -305,15 +305,15 @@ function schematic(tool,values,rows,{fmt,standard,series,format=(x,u)=>typeof x=
       pin(54,150,inv?'Vref':'Vin',inv?input(2):'','start');
       lower(inv?'':input(2),inv?'Vin':'Vref');
     }else if(id==='bandpass'){
-      height=385;
-      amp(360,260);
-      wire(470,260,'H605');pin(605,260,'Vout','', 'end');
-      wire(310,230,'H360M310 230V70M500 260V70');
-      dot(310,230);dot(500,260);dot(310,150);dot(500,150);
-      h(310,500,70,'Cf',input(3),'C');h(310,500,150,'Rf',input(2));
-      pin(30,230,'Vin');h(30,170,230,'Cin',input(1),'C',1);
-      h(170,310,230,'Rin',input(0));
-      wire(360,290,'H310V330');ground(310,330);
+      height=399;
+      amp(360,274);
+      wire(470,274,'H605');pin(605,274,'Vout','', 'end');
+      wire(310,244,'H360M310 244V70M500 274V70');
+      dot(310,244);dot(500,274);dot(310,164);dot(500,164);
+      h(310,500,70,'Cf',input(3),'C');h(310,500,164,'Rf',input(2));
+      pin(30,244,'Vin');h(30,170,244,'Cin',input(1),'C',1);
+      h(170,310,244,'Rin',input(0));
+      wire(360,304,'H310V344');ground(310,344);
     }else if(['low-pass','high-pass','sk-low','sk-high'].includes(id)){
       height=432;
       const low=id==='low-pass'||id==='sk-low', sk=id.startsWith('sk');
@@ -512,7 +512,7 @@ function schematic(tool,values,rows,{fmt,standard,series,format=(x,u)=>typeof x=
           wire(136,262,'H52');vert(52,262,416,'S1','','switch');ground(52,416);
           caption='Each negative trigger briefly closes S1 to discharge C. The switch opens before the next timing interval.';
         }else if(id==='ramp'){
-          pin(136,262,'Ramp','','end',true);
+          pin(136,262);label(120,269,'Ramp','end');
           caption='Measure the ramp across C. Each short trigger starts a new charge cycle.';
         }
       }

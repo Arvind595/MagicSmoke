@@ -103,7 +103,8 @@ section,.formula{min-width:0;padding:6px 12px;border:1px solid var(--line);borde
 h2{font-size:15px;font-weight:650}
 
 #diagram{position:relative;order:-1;padding:0;overflow:hidden}
-#expand{position:absolute;top:2px;right:2px;z-index:1}
+/* The icon sits in the corner of its touch target, clear of labels at the upper right of a drawing. */
+#expand{position:absolute;top:0;right:0;z-index:1;align-items:flex-start;justify-content:flex-end;padding:8px;outline-offset:-3px}
 .paper{background:radial-gradient(var(--line) 1px,transparent 1.1px) 0 0/17px 17px}
 .paper svg{display:block;width:100%;height:auto;max-height:300px;padding:4px;
   stroke:var(--ink);stroke-width:2.75;stroke-linecap:round;stroke-linejoin:round;fill:none;font:600 23px/1.1 Arial,sans-serif}

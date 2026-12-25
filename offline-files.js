@@ -3,7 +3,7 @@ const release={
   "version": "0.5",
   "groups": {
     "app": {
-      "key": "87018502ea1b",
+      "key": "de0f48854644",
       "files": {
         "index.html": "sha256-e0/KZyW9TQaS/yrAaTCp4esUgaatRCc3Rubrrw5St2w=",
         "release.json": "sha256-8c3nwXaiThw8FpGy49c2hAzHqOdJANQROr4gd7lesoo=",
@@ -11,11 +11,11 @@ const release={
         "icons/icon.svg": "sha256-9O8PPVct4pmh8HL6flELMTbh3z/HwL/gYvzcDMx0dtc=",
         "icons/maskable-192.png": "sha256-8laJvNLmRkmxI6+AqAMixSKj3NfEa9P0kJ77qFkjElg=",
         "theme.js": "sha256-2RPJSjHb+6U34ZNNDQVKZUVTETaCW09WJSpgIglWuB0=",
-        "style.css": "sha256-kRC06kaIrtH1bLzCZQOwQ636r0BhKdwykP1yBULFI4M=",
+        "style.css": "sha256-F1VSmy7+dGpwxCYpj6e0pI34H7GVTgbUa+co82kZ5vg=",
         "series.js": "sha256-HtgEks/BqAs4bs+HsAwoEbQfGfAz58B5T+KWu0Lts1c=",
         "units.js": "sha256-jwWUERZqnBI449V+bDw5D9Ip9As+DG5L31Wf7UgsRNA=",
         "circuits.js": "sha256-UIsFAt4r9D37dLyeW9FKV+FqSJ35s/s5wKv9ZNybWCE=",
-        "schematics.js": "sha256-SHc3h5ezZmz7CAYO0M+7e8KBeuMIaBWrGkx6lX6pSfQ=",
+        "schematics.js": "sha256-AuqVBH8nD+BsCGpDp88NjCu88q2BJZpu+/Ro6txcLbg=",
         "exports.js": "sha256-zsiqGmwyDdaayWVWjAczp8wHJ9JhNOJeGJ/Uxnc7AB8=",
         "workbook.js": "sha256-uh3jIPtjvw4APS6hNqZQHIAWgd1a6FxZDGKsx3IV0Rg=",
         "report.js": "sha256-CvodyHFFTfg/1vh1SHT3xMtVu2uEzkadNU548LL40cw=",
