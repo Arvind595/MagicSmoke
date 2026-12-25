@@ -1,91 +1,118 @@
 import assert from 'node:assert/strict';
-import { webcrypto } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { runInNewContext } from 'node:vm';
+import { createContext, runInContext } from 'node:vm';
 
 const root = new URL('../', import.meta.url);
-const workerCode = await readFile(new URL('sw.js', root), 'utf8');
-const release = JSON.parse(await readFile(new URL('deployment-manifest.json', root), 'utf8'));
+const source = path => readFileSync(new URL(path, root));
+const { groups } = runInContext(`${source('offline-files.js')};release`, createContext({}));
 const scope = 'https://arvind595.github.io/MagicSmoke/';
-const prefix = `magicsmoke:${scope}:`;
-const key = `${prefix}${release.version}-${release.cacheRevision}`;
-const appUrl = new URL(Object.keys(release.files).find(path => path.startsWith('./app.js?v=')), scope).href;
+const cacheName = group => `magicsmoke-${scope}-${group}-${groups[group].key}`;
 
-function worker({ corruptUrl } = {}) {
+function worker({ corrupt } = {}) {
   const listeners = new Map();
-  const store = new Map();
-  let online = true;
-  let installed = false;
-  let claimed = false;
-  const caches = {
-    keys: async () => [...store.keys()],
-    delete: async name => store.delete(name),
-    open: async name => {
-      if (!store.has(name)) store.set(name, new Map());
-      const cache = store.get(name);
-      return {
-        match: async request => cache.get(typeof request === 'string' ? request : request.url)?.clone(),
-        put: async (url, response) => cache.set(url, response.clone()),
-      };
-    },
+  const stores = new Map();
+  const downloads = [];
+  const state = { online: true, skipped: false, claimed: false };
+  class Request {
+    constructor(url, options) { Object.assign(this, { url, method: 'GET' }, options); }
+  }
+  async function fetch({ url, integrity }) {
+    if (!state.online) throw new TypeError('No network');
+    const file = url.slice(scope.length);
+    const body = file === corrupt ? Buffer.from('outdated copy') : source(file);
+    if (integrity && integrity !== `sha256-${createHash('sha256').update(body).digest('base64')}`) throw new TypeError('Integrity mismatch');
+    downloads.push(file);
+    return new Response(body);
+  }
+  const open = name => {
+    if (!stores.has(name)) stores.set(name, new Map());
+    const store = stores.get(name);
+    return {
+      keys: async () => [...store.keys()],
+      match: async url => store.get(url)?.clone(),
+      addAll: async requests => {
+        const responses = await Promise.all(requests.map(fetch));
+        requests.forEach((request, i) => store.set(request.url, responses[i]));
+      },
+    };
   };
-  runInNewContext(workerCode, {
-    URL, Uint8Array, crypto: webcrypto, caches,
+  const context = createContext({
+    URL, Request, fetch,
+    caches: { keys: async () => [...stores.keys()], delete: async name => stores.delete(name), open: async name => open(name) },
     self: {
-      registration: { scope }, location: new URL(scope),
+      registration: { scope },
       addEventListener: (type, listener) => listeners.set(type, listener),
-      skipWaiting: async () => { installed = true; },
-      clients: { claim: async () => { claimed = true; } },
-    },
-    fetch: async request => {
-      if (!online) throw new Error('No network');
-      const url = typeof request === 'string' ? request : request.url;
-      if (url === corruptUrl) return new Response('outdated asset');
-      const file = new URL(url).pathname.slice(new URL(scope).pathname.length);
-      return new Response(await readFile(new URL(file, root)));
+      skipWaiting: () => { state.skipped = true; },
+      clients: { claim: async () => { state.claimed = true; } },
     },
   });
+  context.importScripts = path => runInContext(String(source(path)), context);
+  runInContext(String(source('sw.js')), context);
   return {
-    store, caches,
-    get installed() { return installed; }, get claimed() { return claimed; },
-    goOffline: () => { online = false; },
-    dispatch(type) {
+    stores, downloads, state, open,
+    async dispatch(type, event = {}) {
       let pending;
-      listeners.get(type)({ waitUntil: value => { pending = value; } });
-      return pending;
+      listeners.get(type)({ ...event, waitUntil: value => { pending = value; } });
+      await pending;
     },
-    get(url, mode = 'cors') {
+    get(url, method = 'GET') {
       let response;
-      listeners.get('fetch')({ request: { url, method: 'GET', mode }, respondWith: value => { response = value; } });
+      listeners.get('fetch')({ request: { url, method }, respondWith: value => { response = value; } });
       return response;
     },
   };
 }
 
-test('the complete Pages release works offline and leaves the update feed uncached', async () => {
+test('the app opens offline and fetches the export libraries only when asked', async () => {
   const app = worker();
-  await app.caches.open(`${prefix}older`);
-  const prior = await app.caches.open(`${prefix}prior`);
-  const priorAsset = `${scope}app.js?v=obsolete`;
-  await prior.put(priorAsset, new Response('previous script'));
-  await app.caches.open('another-app');
   await app.dispatch('install');
   await app.dispatch('activate');
-  app.goOffline();
-  assert.ok(app.installed && app.claimed);
-  assert.deepEqual([...app.store.keys()], [`${prefix}prior`, 'another-app', key]);
-  assert.match(await (await app.get(`${scope}?offline=1`, 'navigate')).text(), /Voltage divider/);
-  assert.match(await (await app.get(appUrl)).text(), /calculateDivider/);
-  assert.equal(await (await app.get(priorAsset)).text(), 'previous script');
-  assert.equal(app.get(`${scope}version.json`), undefined);
-  assert.equal(app.get('https://example.com/MagicSmoke/', 'navigate'), undefined);
+  assert.ok(app.state.claimed);
+  assert.deepEqual([...app.stores.keys()], [cacheName('app'), cacheName('math')]);
+  await app.dispatch('message', { data: 'warm' });
+  assert.equal(app.stores.get(cacheName('exports')).size, Object.keys(groups.exports.files).length);
+
+  app.state.online = false;
+  for (const address of ['', '?launch=1', 'index.html']) assert.match(await (await app.get(scope + address)).text(), /<title>MagicSmoke/);
+  assert.match(await (await app.get(`${scope}circuits.js`)).text(), /const circuits/);
+  assert.ok((await (await app.get(`${scope}vendor/pdf/jspdf.js`)).text()).length > 1e5);
+  assert.equal(app.get(`${scope}docs/calculators/led.xlsx`), undefined);
+  assert.equal(app.get('https://arvind595.github.io/Punchly/'), undefined);
+  assert.equal(app.get(scope, 'POST'), undefined);
 });
 
-test('an incomplete release never activates or removes the preceding cache', async () => {
-  const app = worker({ corruptUrl: appUrl });
-  await app.caches.open(`${prefix}prior`);
-  await assert.rejects(app.dispatch('install'), /asset does not match/);
-  assert.equal(app.installed, false);
-  assert.deepEqual([...app.store.keys()], [`${prefix}prior`]);
+test('a half-published release is not installed and leaves nothing behind', async () => {
+  const app = worker({ corrupt: 'app.js' });
+  app.open(`magicsmoke-${scope}-app-previous`);
+  await assert.rejects(app.dispatch('install'), /Integrity/);
+  assert.ok(app.stores.has(`magicsmoke-${scope}-app-previous`));
+  assert.ok(!app.stores.has(cacheName('app')));
+});
+
+test('an update waits for the user, removes only its own old caches and keeps unchanged groups', async () => {
+  const app = worker();
+  const names = [`magicsmoke-${scope}-1a8e1cdbff4414f6`, `magicsmoke:${scope}:3-673df88c18df`, 'another-app'];
+  names.forEach(app.open);
+  await app.dispatch('message', { data: 'warm' });
+  app.downloads.length = 0;
+  await app.dispatch('install');
+  assert.equal(app.state.skipped, false);
+  await app.dispatch('message', { data: 'activate' });
+  assert.equal(app.state.skipped, true);
+  await app.dispatch('activate');
+  assert.deepEqual([...app.stores.keys()].sort(), ['another-app', cacheName('app'), cacheName('exports'), cacheName('math')].sort());
+  await app.dispatch('message', { data: 'warm' });
+  assert.ok(!app.downloads.some(file => /exceljs|vendor\/pdf/.test(file)));
+});
+
+test('a failed background download can be repeated', async () => {
+  const app = worker();
+  app.state.online = false;
+  await app.dispatch('message', { data: 'warm' });
+  assert.ok(!app.stores.has(cacheName('exports')));
+  app.state.online = true;
+  await app.dispatch('message', { data: 'warm' });
+  assert.ok(app.stores.has(cacheName('exports')));
 });

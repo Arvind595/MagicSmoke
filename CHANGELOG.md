@@ -1,5 +1,17 @@
 # MagicSmoke changelog
 
+## v0.4
+
+- Added an overview that shows all 64 calculators by their schematic, with categories, search, favourites and recent tools.
+- Rebuilt the calculator page for phones, tablets and desktops. Results stay in view while typing, and most tools fit a laptop screen without scrolling.
+- Added a unit to every input, component markings such as 4k7, preferred-value stepping with the arrow keys, and results in engineering units.
+- Brought back the 19 themes, which now apply before the first paint.
+- MagicSmoke is now distributed only as an installable web app. Removed the single-file HTML download and its builder.
+- Improved the WebAPK with app shortcuts, install screenshots, separate maskable icons and a status bar that follows the theme.
+- Reduced the code loaded at launch from 4 MB to 0.1 MB and the initial offline download from 8.9 MB to 0.6 MB.
+- Installed apps announce new versions and reject incomplete releases. Inputs survive restarts and updates.
+- Merged the two release scripts and repaired the test suite.
+
 ## v0.3
 
 - Restored the original calculator layout and added 19 Punchly themes.

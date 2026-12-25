@@ -241,7 +241,7 @@ const circuits = (() => {
   add('symmetric','50% duty oscillator','Output drives the timing capacitor through R with discharge pin open. Assumes rail-to-rail output. Bipolar NE555 output swing can introduce significant duty error or prevent oscillation.',
     [r('Timing R'),cap],[String.raw`T=2RC\ln 2`],(a,b)=>wave(ln2*rc(a,b),ln2*rc(a,b)));
   add('divider555','Frequency divider','Non-retriggerable one-shot driven by short periodic negative pulses. Choose a timeout between successive triggers. Allow margin for trigger width and recovery.',
-    [freq,['Division factor',3,''],cap],[String.raw`t=\frac{N-0.5}{f_{\mathrm{in}}}`, String.raw`R=\frac{t}{C\ln 3}`],
+    [freq,['Division factor',3,'','whole'],cap],[String.raw`t=\frac{N-0.5}{f_{\mathrm{in}}}`, String.raw`R=\frac{t}{C\ln 3}`],
     (h,k,n)=>{
       check(Number.isInteger(k)&&k>=2,'Use a whole division factor of 2 or more.');
       const t=(k-0.5)/h;
@@ -345,10 +345,12 @@ const circuits = (() => {
     });
 
   function calculate(tool, inputs) {
-    tool.fields.forEach(([label,,,kind],index)=>{
-      const x=inputs[index];
-      check(Number.isFinite(x),'Enter a number for '+label+'.');
-      if(kind!=='signed') check(kind==='zero'?x>=0:x>0,label+(kind==='zero'?' cannot be negative.':' must be positive.'));
+    tool.fields.forEach(([label,,,kind],field)=>{
+      const x=inputs[field];
+      try {
+        check(Number.isFinite(x),'Enter a number for '+label+'.');
+        if(kind!=='signed') check(kind==='zero'?x>=0:x>0,label+(kind==='zero'?' cannot be negative.':' must be positive.'));
+      } catch(error) { throw Object.assign(error,{field}); }
     });
     const rows=tool.solve(...inputs);
     check(rows.every(([,value])=>typeof value==='string'||Number.isFinite(value)),'Result outside numeric range.');

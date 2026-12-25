@@ -1,7 +1,6 @@
 {
   "name": "magicsmoke",
   "private": true,
-  "type": "module",
   "scripts": {
     "test": "node --test",
     "release:sync": "node scripts/release.mjs",

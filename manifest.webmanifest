@@ -1,14 +1,46 @@
 {
-  "name":"MagicSmoke Electronics Toolkit",
-  "short_name":"MagicSmoke",
-  "id":"./",
-  "scope":"./",
-  "start_url":"./index.html",
-  "display":"standalone",
-  "theme_color":"#5543db",
-  "background_color":"#f5f6fa",
-  "icons":[
-    {"src":"icon-192.png","sizes":"192x192","type":"image/png"},
-    {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  "name": "MagicSmoke Electronics Toolkit",
+  "short_name": "MagicSmoke",
+  "description": "64 electronics calculators with live schematics, standard resistor values, and PDF or Excel export. Works offline.",
+  "id": "./",
+  "scope": "./",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "lang": "en",
+  "dir": "ltr",
+  "theme_color": "#5543db",
+  "background_color": "#5543db",
+  "categories": ["utilities", "productivity", "education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "screenshots/phone-overview.png", "sizes": "720x1280", "type": "image/png", "form_factor": "narrow", "label": "Every calculator with its schematic" },
+    { "src": "screenshots/phone-divider.png", "sizes": "720x1280", "type": "image/png", "form_factor": "narrow", "label": "Live schematic and results" },
+    { "src": "screenshots/phone-resistor.png", "sizes": "720x1280", "type": "image/png", "form_factor": "narrow", "label": "Standard resistor finder" },
+    { "src": "screenshots/phone-555.png", "sizes": "720x1280", "type": "image/png", "form_factor": "narrow", "label": "Results stay in view while you type" },
+    { "src": "screenshots/desktop-tool.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Inputs, results, schematic and formulas on one screen" },
+    { "src": "screenshots/desktop-overview.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Every calculator with its schematic" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Standard resistor finder", "short_name": "Resistor finder", "url": "./index.html#series",
+      "icons": [{ "src": "icons/shortcut-resistor.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Voltage divider", "url": "./index.html#divider",
+      "icons": [{ "src": "icons/shortcut-divider.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Non-inverting amplifier", "short_name": "Op-amp gain", "url": "./index.html#non-inverting",
+      "icons": [{ "src": "icons/shortcut-opamp.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "NE555 astable oscillator", "short_name": "555 astable", "url": "./index.html#astable",
+      "icons": [{ "src": "icons/shortcut-555.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

@@ -2,14 +2,15 @@
 
 // Each drawing uses the same validated inputs and result rows as the calculator.
 // Dimensions are SVG user units. Inputs, output parts and net names stay separate.
-function schematic(tool,values,rows,{fmt,standard,series}){
+function schematic(tool,values,rows,{fmt,standard,series,format=(x,u)=>typeof x==='number'?(fmt(x)+(u?' '+u:'')):x}){
   const id=tool.id;
   let width=640,height=300,ink='',caption='';
   const used=new Set();
-  const format=(x,u)=>typeof x==='number'?(fmt(x)+(u?' '+u:'')):x;
+  const entered=i=>format(values[i],tool.fields[i][2]);
+  // A trailing private-use character carries the input index through to label().
   function input(i){
     used.add(i);
-    return format(values[i],tool.fields[i][2]);
+    return entered(i)+String.fromCharCode(0xe000+i);
   }
   const result=(i=0)=>format(rows[i][1],rows[i][2]);
   const path=d=>{ink+='<path d="'+d+'"/>';};
@@ -17,10 +18,12 @@ function schematic(tool,values,rows,{fmt,standard,series}){
   const wire=(x,y,d)=>path('M'+x+' '+y+d);
   function label(x,y,text,anchor='middle',value=false){
     if(!text) return;
+    const code=text.charCodeAt(text.length-1)-0xe000, live=code>=0&&code<256;
+    if(live) text=text.slice(0,-1);
     const edge=anchor==='start'?width-x:anchor==='end'?x:2*Math.min(x,width-x);
     const limit=Math.min(100,edge-10);
     const fit=value&&text.length>8?' textLength="'+limit+'" lengthAdjust="spacingAndGlyphs"':'';
-    ink+=`<text${fit} x="${x}" y="${y}" text-anchor="${anchor}" class="${value?'reading':'name'}">${text}</text>`;
+    ink+=`<text${fit} x="${x}" y="${y}" text-anchor="${anchor}" class="${value?'reading':'name'}"${live?` data-input="${code}"`:''}>${text}</text>`;
   }
   function pair(x,y,name,v,align){
     label(x,y,name,align);
@@ -334,7 +337,7 @@ function schematic(tool,values,rows,{fmt,standard,series}){
     label(390,135,'8 VCC');label(494,135,'4 RESET');
     label(372,340,'2 TRIG','start');label(372,268,'6 THR','start');
     label(372,174,'7 DIS','start');label(538,207,'OUT 3','end');
-    label(452,344,'1');label(520,344,'5');
+    label(466,344,'1');label(534,344,'5');
     // The two lower pins leave through the bottom of the package.
     wire(390,108,'V63H494V108');wire(442,63,'V38');dot(442,63);
     pin(442,38,'VCC');if(supply)label(487,33,input(0),'start',true);
@@ -477,7 +480,7 @@ function schematic(tool,values,rows,{fmt,standard,series}){
   else if(tool.group==='Op-amps') amplifier();
   else if(tool.group==='NE555') timer();
   else regulator();
-  const extra=tool.fields.flatMap(([name],i)=>used.has(i)?[]:[[name,input(i)]]);
+  const extra=tool.fields.flatMap(([name],i)=>used.has(i)?[]:[[name,entered(i),i]]);
   const svg=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${tool.title} schematic" xmlns="http://www.w3.org/2000/svg">
     <title>${tool.title}</title><desc>${tool.note}</desc>${ink}</svg>`;
   return {svg,caption,extra};

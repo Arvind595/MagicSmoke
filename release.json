@@ -1,7 +1,8 @@
 {
-  "version": 3,
+  "version": 4,
   "highlights": [
-    "The original calculator layout is back.",
-    "Use the palette icon to pick a Punchly theme or match your device."
+    "A new overview shows every calculator by its schematic, with favourites, recent tools and search.",
+    "Results stay in view while you type, and every input has its own unit.",
+    "The app installs as a WebAPK, starts faster and updates itself."
   ]
 }

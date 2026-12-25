@@ -1,68 +1,74 @@
+// Stamps the release number and lists every offline file with its hash for sw.js.
+// `npm run release:sync` writes the result. `npm run release:check` verifies it in CI.
 import { createHash } from 'node:crypto';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
-import { formatVersion } from '../release-version.js';
+import { pathToFileURL } from 'node:url';
 
-const check = process.argv.includes('--check');
 const root = new URL('../', import.meta.url);
-const location = path => new URL(path, root);
-const read = path => readFile(location(path), 'utf8');
-const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const { version, highlights } = JSON.parse(await read('release.json'));
-if (!Number.isSafeInteger(version) || version < 1 || !Array.isArray(highlights) || !highlights.length ||
-    highlights.some(note => typeof note !== 'string' || !note.trim())) {
-  throw new Error('release.json requires a positive integer version and at least one release highlight.');
-}
-const displayVersion = formatVersion(version);
+const bytes = path => readFile(new URL(path, root));
+const text = path => readFile(new URL(path, root), 'utf8');
+const sha256 = (data, encoding) => createHash('sha256').update(data).digest(encoding);
 
-const assets = ['./theme.js', './app.js', './updates.js', './release-version.js', './voltage-divider.js', './style.css', './manifest.webmanifest'];
-for (const dir of ['icons', 'fonts']) {
-  for (const name of await readdir(location(`${dir}/`))) assets.push(`./${dir}/${name}`);
-}
-assets.sort();
-const fingerprints = Object.fromEntries(await Promise.all(assets.map(async asset => [asset, hash(await readFile(location(asset)))])));
-const topLevel = new Set(['./theme.js', './app.js', './style.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png']);
-const versioned = asset => `${asset}?v=${fingerprints[asset].slice(0, 12)}`;
-
-function replaceRequired(text, pattern, replacement) {
-  if (!pattern.test(text)) throw new Error(`Missing release marker: ${pattern}`);
-  pattern.lastIndex = 0;
-  return text.replace(pattern, replacement);
+export function formatVersion(release) {
+  if (!Number.isSafeInteger(release) || release < 1) {
+    throw new RangeError('A release number must be a positive safe integer.');
+  }
+  const major = Math.floor(release / 100);
+  const minor = release % 100;
+  return minor === 0 ? String(major) : `${major}.${minor}`;
 }
 
-let html = await read('index.html');
-html = replaceRequired(html, /(<meta name="magicsmoke-release" content=")\d+("\s*>)/, (_match, before, after) => `${before}${version}${after}`);
-html = replaceRequired(html, /(<script id="release-notes" type="application\/json">)[^\n]*(<\/script>)/,
-  (_match, before, after) => `${before}${JSON.stringify(highlights).replace(/</g, '\\u003c')}${after}`);
-for (const asset of topLevel) {
-  const escaped = asset.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  html = replaceRequired(html, new RegExp(`(["'])${escaped}(?:\\?v=[a-f0-9]+)?\\1`), (_match, quote) => `${quote}${versioned(asset)}${quote}`);
+async function folder(path, pattern) {
+  return (await readdir(new URL(path, root))).filter(name => pattern.test(name)).sort().map(name => path + name);
 }
 
-const offline = { './index.html': hash(html) };
-for (const asset of assets) {
-  offline[topLevel.has(asset) ? versioned(asset) : asset] = fingerprints[asset];
-}
-const worker = await read('sw.js');
-const template = /\/\/ BEGIN GENERATED RELEASE\n[\s\S]*?\/\/ END GENERATED RELEASE/;
-const cacheRevision = hash(worker.replace(template, '') + JSON.stringify(offline)).slice(0, 12);
-const workerOutput = replaceRequired(worker, template, () => `// BEGIN GENERATED RELEASE\nconst RELEASE = ${version};\nconst DISPLAY_VERSION = '${displayVersion}';\nconst CACHE_REVISION = '${cacheRevision}';\nconst OFFLINE_FILES = ${JSON.stringify(offline, null, 2)};\n// END GENERATED RELEASE`);
-const versionOutput = JSON.stringify({ version, displayVersion }) + '\n';
-const files = { ...offline, './version.json': hash(versionOutput), './sw.js': hash(workerOutput) };
-const outputs = {
-  'index.html': html,
-  'sw.js': workerOutput,
-  'version.json': versionOutput,
-  'deployment-manifest.json': JSON.stringify({ version, displayVersion, cacheRevision, files }, null, 2) + '\n',
-};
+export async function buildRelease() {
+  const { version, highlights } = JSON.parse(await text('release.json'));
+  if (!Array.isArray(highlights) || !highlights.length || highlights.some(note => typeof note !== 'string' || !note.trim())) {
+    throw new Error('release.json requires at least one release highlight.');
+  }
+  const label = formatVersion(version);
+  const marker = /(<small id="version">)[^<]*(<\/small>)/;
+  const source = await text('index.html');
+  if (!marker.test(source)) throw new Error('index.html is missing its version label.');
+  const html = source.replace(marker, `$1v${label}$2`);
+  const linked = Array.from(html.matchAll(/(?:src|href)="([^"#:]+)"/g), match => match[1]);
 
-for (const [file, content] of Object.entries(outputs)) {
-  if (check) {
-    if (await read(file).catch(() => null) !== content) {
+  const groups = {
+    // Everything needed to open and use the calculators. Installation waits for app and math.
+    app: ['index.html', 'release.json', ...linked],
+    math: ['vendor/katex/katex.min.css', 'vendor/katex/katex.min.js',
+      // The calculators only use these faces. Others would still load on demand while online.
+      ...await folder('vendor/katex/fonts/', /^KaTeX_(AMS|Main|Math|Size\d)-/)],
+    // PDF and Excel export. Cached in the background after launch.
+    exports: [...await folder('vendor/exceljs/', /\.js$/), ...await folder('vendor/pdf/', /\.js$/)],
+  };
+  const listing = {};
+  for (const [name, paths] of Object.entries(groups)) {
+    const files = {};
+    for (const path of new Set(paths)) {
+      files[path] = `sha256-${sha256(path === 'index.html' ? html : await bytes(path), 'base64')}`;
+    }
+    listing[name] = { key: sha256(JSON.stringify(files), 'hex').slice(0, 12), files };
+  }
+  return {
+    'index.html': html,
+    'offline-files.js': `// Generated by scripts/release.mjs. Run "npm run release:sync" after editing the app.\nconst release=${
+      JSON.stringify({ version: label, groups: listing }, null, 2)};\n`,
+  };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const check = process.argv.includes('--check');
+  for (const [file, content] of Object.entries(await buildRelease())) {
+    if (await text(file).catch(() => null) === content) continue;
+    if (check) {
       console.error(`${file} is out of date. Run npm run release:sync.`);
       process.exitCode = 1;
+    } else {
+      await writeFile(new URL(file, root), content);
+      console.log(`Updated ${file}`);
     }
-  } else {
-    await writeFile(location(file), content);
   }
+  if (!process.exitCode) console.log(`MagicSmoke v${formatVersion(JSON.parse(await text('release.json')).version)} ${check ? 'verified' : 'synced'}.`);
 }
-if (!process.exitCode) console.log(`MagicSmoke v${displayVersion} ${check ? 'verified' : 'synced'} (${cacheRevision}).`);

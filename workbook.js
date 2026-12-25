@@ -2,7 +2,6 @@
 
 const calculatorBook=(()=>{
   const node=typeof module!=='undefined';
-  const lib=node?require('./vendor/exceljs/exceljs.min.js'):ExcelJS;
   const tools=node?require('./circuits'):circuits;
   const preferredValues=node?require('./series'):preferred;
   const equations=node?require('./exports'):equationExports;
@@ -91,6 +90,7 @@ const calculatorBook=(()=>{
 
   function build(tool,values,{series='E24',rule='nearest'}={}){
     const results=tools.calculate(tool,values);
+    const lib=node?require('./vendor/exceljs/exceljs.min.js'):ExcelJS;
     const book=new lib.Workbook();
     book.creator='MagicSmoke';
     book.calcProperties.fullCalcOnLoad=true;

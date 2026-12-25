@@ -2,63 +2,62 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#5543db">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png">
 <title>MagicSmoke • Electronics toolkit</title>
-<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="description" content="64 electronics calculators with live schematics, standard resistor values, and PDF or Excel export. Works offline.">
+<meta name="theme-color" content="#f7f7ff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/maskable-192.png">
+<script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
-<script defer src="vendor/katex/katex.min.js"></script>
 <script defer src="series.js"></script>
+<script defer src="units.js"></script>
 <script defer src="circuits.js"></script>
 <script defer src="schematics.js"></script>
 <script defer src="exports.js"></script>
-<script defer src="vendor/exceljs/exceljs.min.js"></script>
 <script defer src="workbook.js"></script>
-<script defer src="install.js"></script>
-<script defer src="pdf-config.js"></script>
-<script defer src="vendor/pdf/tex-svg.js"></script>
-<script defer src="vendor/pdf/jspdf.js"></script>
-<script defer src="vendor/pdf/font.js"></script>
 <script defer src="report.js"></script>
+<script defer src="tool.js"></script>
 <script defer src="app.js"></script>
+<script defer src="install.js"></script>
 </head>
 <body>
 <aside id="sidebar" aria-label="Tool navigation">
-  <div class="brand">
-    <svg width="34" height="38" viewBox="0 0 36 40" fill="none" aria-hidden="true">
-      <rect y="2" width="36" height="36" rx="11" fill="var(--accent)"/>
-      <path d="M13 29c-8-10 9-11 2-19m6 20c-7-9 10-11 2-19" stroke="white" stroke-width="3.3" stroke-linecap="round"/>
+  <a class="brand" href="#">
+    <svg width="32" height="32" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <rect width="36" height="36" rx="10" fill="var(--primary)"/>
+      <path d="M13 27c-8-10 9-11 2-19m6 20c-7-9 10-11 2-19" stroke="#fff" stroke-width="3.3" stroke-linecap="round"/>
     </svg>
-    MagicSmoke <small>v0.3</small>
+    MagicSmoke <small id="version">v0.4</small>
+  </a>
+  <label class="search"><span data-icon="search"></span><input id="query" type="search" placeholder="Search tools" aria-label="Search tools" autocomplete="off" spellcheck="false"><kbd>/</kbd></label>
+  <nav id="catalog" aria-label="Calculators"></nav>
+  <div class="sidebar-end">
+    <button class="navrow" data-install-app><span data-icon="download"></span>Install app</button>
+    <a class="navrow" id="settings-link" href="#settings"><span data-icon="settings"></span>Settings</a>
+    <button class="icon-button" id="theme" aria-label="Toggle light and dark themes" title="Toggle light and dark themes"></button>
   </div>
-  <label class="search"><span data-icon="search"></span><input id="query" type="search" placeholder="Search tools" aria-label="Search tools"><kbd>/</kbd></label>
-  <div class="eyebrow nav-title">Calculators</div>
-  <nav id="catalog"></nav>
-  <button class="navrow" id="get-app"><span data-icon="download"></span>Get the app</button>
-  <a href="#settings" id="settings-link" class="navrow"><span data-icon="settings"></span>Settings</a>
 </aside>
-<button aria-label="Close navigation" id="shade" hidden></button>
 <div id="page">
-  <header>
-    <button id="menu" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button>
-    <div id="crumb"></div>
-    <button id="theme" title="Toggle light and dark themes" aria-label="Toggle light and dark themes"></button>
-  </header>
-  <main id="main"></main>
+  <header id="bar"></header>
+  <main id="main"><noscript>MagicSmoke needs JavaScript to run its calculators.</noscript></main>
 </div>
+<button id="dock" type="button" tabindex="-1" aria-hidden="true"></button>
+<div id="toast" role="status"></div>
+<div id="announce" class="hidden-text" aria-live="polite"></div>
+<dialog id="zoom" aria-labelledby="zoom-title">
+  <div class="row"><h2 id="zoom-title"></h2><button class="icon-button" id="close-zoom" aria-label="Close schematic" data-icon="close"></button></div>
+  <div id="detail"></div>
+</dialog>
 <dialog id="install-panel" aria-labelledby="install-title">
-  <div class="row"><h2 id="install-title">Get MagicSmoke</h2><button aria-label="Close" data-icon="close" id="dismiss-install"></button></div>
-  <p id="install-status" role="status"></p>
-  <button hidden class="primary" id="install-now">Install app</button>
-  <div id="install-help">
-    <h3>iPhone and iPad</h3>
-    <p>In Safari, open Share and choose Add to Home Screen. Enable Open as Web App if shown.</p>
-    <h3>Android and desktop</h3>
-    <p>Open the Chrome or Edge menu and choose Install app or Add to Home screen. On Mac, Safari also offers File → Add to Dock.</p>
-  </div>
-  <a id="portable" class="primary" href="offline.html" download="MagicSmoke.html">Download offline HTML</a>
+  <div class="row"><h2 id="install-title">Install MagicSmoke</h2><button class="icon-button" id="dismiss-install" aria-label="Close" data-icon="close"></button></div>
+  <h3>Android</h3>
+  <p>In Chrome, open the menu and choose Install app or Add to Home screen. Chrome builds a WebAPK, so MagicSmoke appears in the app drawer and works offline.</p>
+  <h3>Windows, macOS, Linux and ChromeOS</h3>
+  <p>In Chrome or Edge, use the install icon in the address bar or choose Install in the menu.</p>
+  <h3>iPhone and iPad</h3>
+  <p>In Safari, open Share and choose Add to Home Screen.</p>
 </dialog>
 </body>
 </html>

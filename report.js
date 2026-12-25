@@ -1,20 +1,10 @@
 'use strict';
 
 // Collect everything synchronously so edits during rendering never mix two designs.
-function reportSnapshot(tool,values,rows){
-  const finder=tool.id==='series';
-  const match=finder?preferred.match(values[0],prefs.series,prefs.rule):null;
-  const inputs=tool.fields.map(([name,,unit],i)=>[name,($('#i'+i).value+' '+(finder?$('#unit').value:unit)).trim()]);
-  const results=rows.map(([name,value,unit])=>[name,typeof value==='number'?(fmt(value)+' '+unit).trim():value]);
-  if(match){
-    inputs.push(['Preferred series',prefs.series],['Selection',labels[prefs.rule]]);
-    results.splice(0,1,['Selected resistor',ohms(match.value)],['Signed error',errorText(match.error)],
-      ['Next lower',ohms(match.below)],['Next higher',ohms(match.above)]);
-  }
-  const drawing=$('#drawing svg').cloneNode(true);
-  const equations=equationExports(tool,values,match?.value);
-  return {title:tool.title,group:tool.group,inputs,results,drawing,equations,
-    caption:$('#drawing').dataset.caption||'',note:notes[tool.group]};
+function reportSnapshot(tool,{values,match},{inputs,results}){
+  return {title:tool.title,group:tool.group,inputs,results,
+    drawing:$('#drawing svg').cloneNode(true),equations:equationExports(tool,values,match?.value),
+    caption:$('#drawing').dataset.caption||'',note:notes[tool.group],version:$('#version').textContent};
 }
 
 const calculatorReport=(()=>{
@@ -81,7 +71,7 @@ const calculatorReport=(()=>{
       doc.setDrawColor('#FFFFFF').setLineWidth(1.9);
       for(const x of [44,49]) doc.lines([[-5,-6,6,-7,1,-13]],x,47);
       text('MagicSmoke',left+30,46,14,ink,true);
-      text(data.group.toUpperCase()+'   /   V0.3',right,45,9,purple,true,'right');
+      text(data.group.toUpperCase()+'   /   '+data.version.toUpperCase(),right,45,9,purple,true,'right');
       text(data.title,left,86,23,ink,true);
       divider(100);
     }

@@ -1,4 +1,5 @@
-(() => {
+// Loaded before the stylesheet so the first paint already uses the chosen theme.
+const appearance = (() => {
   const deviceTheme = { id: 'system', name: 'Match device', colors: ['#f7f7ff', '#6555e8', '#20213f'] };
   const lightThemes = [
     { id: 'light', name: 'Periwinkle', colors: ['#f7f7ff', '#5546cc', '#4938c7', '#7338a3'] },
@@ -25,42 +26,41 @@
     { id: 'amoled-amber', name: 'AMOLED Amber', dark: true, colors: ['#000000', '#ffd18b', '#754417', '#7a3428'] },
     { id: 'amoled-silver', name: 'AMOLED Silver', dark: true, colors: ['#000000', '#dce2ef', '#41495a', '#50495f'] }
   ];
-  /** @type {[string, (typeof deviceTheme & { dark?: boolean })[]][]} */
   const themeGroups = [
-    ['Device appearance', [deviceTheme]], ['Light themes', lightThemes], ['Dark themes', darkThemes],
-    ['AMOLED themes', amoledVariants]
+    ['Device', [deviceTheme]], ['Light', lightThemes], ['Dark', darkThemes], ['AMOLED', amoledVariants]
   ];
 
   const themes = themeGroups.flatMap(([, group]) => group);
   const key = 'magicsmoke.theme';
   const media = matchMedia('(prefers-color-scheme: dark)');
-  let selected = 'system';
-  try { selected = localStorage.getItem(key) || selected; } catch {}
+  let selected;
+  try {
+    // Releases up to v0.3 stored System, Light or Dark with the other settings.
+    selected = localStorage.getItem(key) ||
+      JSON.parse(localStorage.getItem('magicsmoke.settings.v03'))?.theme?.toLowerCase();
+  } catch { /* Fall back to the device setting. */ }
   if (!themes.some(t => t.id === selected)) selected = 'system';
+
+  const active = () => themes.find(t => t.id === (selected === 'system' ? (media.matches ? 'dark' : 'light') : selected));
   function apply() {
-    const id = selected === 'system' ? (media.matches ? 'dark' : 'light') : selected;
-    const {colors, dark} = themes.find(t => t.id === id);
+    const { id, colors, dark } = active();
     const root = document.documentElement;
     root.dataset.theme = id;
     root.dataset.colorMode = dark ? 'dark' : 'light';
-    ['bg','accent','primary','secondary'].forEach((name,i) => root.style.setProperty('--'+name+'-color', colors[i]));
+    ['bg', 'accent', 'primary', 'secondary'].forEach((name, i) => root.style.setProperty('--' + name + '-color', colors[i]));
+    // Android colors the status bar of the installed app from this value.
     document.querySelector('meta[name="theme-color"]').content = colors[0];
+  }
+  function select(id) {
+    selected = id;
+    apply();
+    try { localStorage.setItem(key, id); } catch { /* Applies for this session only. */ }
   }
   apply();
   media.addEventListener('change', apply);
-  document.addEventListener('DOMContentLoaded', () => {
-    const picker = document.getElementById('theme');
-    for (const [label,group] of themeGroups) {
-      const choices = document.createElement('optgroup');
-      choices.label = label;
-      group.forEach(t => choices.append(new Option(t.name,t.id)));
-      picker.append(choices);
-    }
-    picker.value = selected;
-    picker.onchange = () => {
-      selected = picker.value;
-      apply();
-      try { localStorage.setItem(key, selected); } catch {}
-    };
-  });
+  return {
+    groups: themeGroups, select,
+    get selected() { return selected; },
+    get dark() { return Boolean(active().dark); }
+  };
 })();

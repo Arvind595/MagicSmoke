@@ -137,6 +137,21 @@ test('All calculator diagrams render and respond to each input',()=>{
     }
   }
 });
+test('Every input is linked to its value in the diagram, or listed as a parameter',()=>{
+  const format=(x,u)=>typeof x==='number'?'<'+x+' '+u+'>':x;
+  for(const tool of catalog){
+    const values=tool.fields.map(f=>f[1]);
+    const {svg,extra,caption}=schematic(tool,values,calculate(tool,values),{fmt:String,format,standard:'',series:'E24'});
+    const linked=new Set([...svg.matchAll(/data-input="(\d+)"/g)].map(m=>Number(m[1])).concat(extra.map(([,,i])=>i)));
+    assert.deepEqual([...linked].sort((a,b)=>a-b),values.map((_,i)=>i),tool.id);
+    assert.doesNotMatch(svg+JSON.stringify(extra)+caption,/[\ue000-\uf8ff]/,tool.id);
+  }
+});
+test('Validation names the input that needs attention',()=>{
+  const tool=catalog.find(t=>t.id==='divider');
+  for(const [inputs,field] of [[[NaN,1,1],0],[[5,-1,1],1],[[5,1,0],2],[[5,6,1],undefined]])
+    assert.throws(()=>calculate(tool,inputs),error=>error instanceof RangeError&&error.field===field);
+});
 test('Design diagrams label calculated components and preserve polarities',()=>{
   const render=(id,...v)=>diagram(catalog.find(t=>t.id===id),v).svg;
   assert.match(render('design-inv',4,10),/>40 kΩ</);
