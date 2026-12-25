@@ -237,6 +237,7 @@ test('Markings list what they mean and every other reading',()=>{
   assert.deepEqual(rows('smd','472'),{Resistance:4700,'Read as':'47 and 2 zeros','Usual tolerance':'±5%','Other reading':'none'});
   assert.deepEqual(rows('smd','22R'),{Resistance:22,'Read as':'Number in Ω','Usual tolerance':'±5%','As EIA-96 code':16.5,'With R and S swapped':1.65});
   assert.deepEqual(rows('smd','000'),{Resistance:0,'Read as':'Zero-ohm link','Other reading':'none'});
+  assert.deepEqual(rows('smd','010'),{Resistance:0.01,'Read as':'Number in mΩ (Yageo)','Other reading':'none'});
   assert.deepEqual(rows('cap-code','104K'),{Capacitance:100,'Same value':'100000 pF = 0.1 µF','Read as':'10 and 4 zeros, in pF',Tolerance:'±10%',Minimum:90,Maximum:110,'Other reading':'none'});
   assert.equal(rows('cap-code','106J')['If the letter is a voltage'],6.3);
   assert.deepEqual([rows('cap-code','227A')['Rated voltage'],rows('cap-code','226C')['If the letter is a tolerance']],[10,'±0.25%']);
@@ -302,6 +303,9 @@ test('Component drawings show the marking, its colours and the likeliest part',(
   assert.match(draw('smd','4r7').svg,/class="print"[^>]*>4R7</);
   assert.match(draw('cap-code','473K 330V').svg,/>473K<[^]*>330V</);
   assert.match(draw('cap-code','100 16V').svg,/<circle/);
+  // The part is outlined while its marking is edited. A line below the text would look like a bar of the code.
+  for(const [id,code] of [['smd','472'],['cap-code','104K'],['cap-code','107C'],['cap-code','100 16V']])
+    assert.equal(draw(id,code).svg.match(/class="case" data-input="0"/g)?.length,1,code);
   // Makers differ on grey, so the drawing says so.
   assert.match(draw('colour',1,0,2,0.01).caption,/±0\.05%/);
   assert.match(draw('colour-5',2,2,0,8,1).caption,/Yageo.*0\.22 Ω/);
@@ -503,13 +507,13 @@ test('A marking workbook decodes other codes that are typed into it',()=>{
   assert.deepEqual(smd.inputs,['472','']);
   // Text cells keep leading zeros.
   assert.equal(smd.sheet.getCell('B5').numFmt,'@');
-  const codes=['472','1002','330','100','129','1279','4R7','R022','0R22','12L','L12','10L0','0m50','4K7','10K','1M0','2G2','127K','000','0','0000','22R','01R','22S','103J','1001F','470K','103K','4R7J'];
+  const codes=['472','1002','330','100','129','1279','4R7','R022','0R22','12L','L12','10L0','0m50','4K7','10K','1M0','2G2','127K','000','0','0000','22R','01R','22S','103J','1001F','470K','103K','4R7J','010','051','005','10','51','05','99'];
   for(let place=1;place<=96;place++) for(const letter of 'YXABCDEFSRHZ') codes.push(String(place).padStart(2,'0')+letter);
   for(const code of codes){
     const [{value,letter}]=markings.resistor(code);
     sameRows(smd.decode([value,letter]),'smd',[code]);
   }
-  for(const code of ['','97C','00A','047','47','12345','hello','R','4.7','+47','1.C']) assert.equal(smd.decode([code,'']).Resistance,'Check inputs',code);
+  for(const code of ['','97C','00A','4','0470','12345','hello','R','4.7','+47','1.C','+4','4.','5%','0-5','0.5','1E','-10','-1000']) assert.equal(smd.decode([code,'']).Resistance,'Check inputs',code);
   const capacitor=decoderBook('cap-code',['473K 330V']);
   assert.deepEqual(capacitor.inputs,['473','K',330]);
   for(const code of ['473K 330V','104','104K','105J','229C','508B','4R7D','R50','4n7','n47K','100n','u47','47µ','0.1µF','2m2','2F2','.047J','4.7','47','5F','104Z','104S','2A104J','1H104M','106J','227A','226C','V 104L','100 16V','2200 25V','100D']){
@@ -518,9 +522,9 @@ test('A marking workbook decodes other codes that are typed into it',()=>{
   }
   assert.equal(capacitor.decode(['104','','2A'])['Rated voltage'],100);
   assert.equal(capacitor.decode(['104','','0J'])['Rated voltage'],6.3);
-  for(const code of ['','hello','047','1044','+47']) assert.equal(capacitor.decode([code,'','']).Capacitance,'Check inputs',code);
+  for(const code of ['','hello','047','1044','+47','-10','-4']) assert.equal(capacitor.decode([code,'','']).Capacitance,'Check inputs',code);
   // Every exported workbook also shows the results of its own marking.
-  for(const [id,code] of [['smd','22R'],['smd','000'],['cap-code','106J'],['cap-code','2200 25V'],['cap-code','4n7']]){
+  for(const [id,code] of [['smd','22R'],['smd','000'],['smd','010'],['cap-code','106J'],['cap-code','2200 25V'],['cap-code','4n7']]){
     const {sheet,inputs,decode}=decoderBook(id,[code]);
     sameRows(decode(inputs),id,[code]);
     Object.values(decode(inputs)).forEach((x,i)=>same(sheet.getCell('B'+(14+i)).result,x,id+' '+code));
@@ -552,7 +556,7 @@ test('Copied Excel formulas of the everyday calculators return the displayed res
 });
 test('Copied Excel formulas of the decoders return the decoded value',()=>{
   const answer=(id,values)=>exportEquations(catalog.find(t=>t.id===id),values).filter(({excel:code})=>code).map(({excel:code})=>excel(code.slice(1)));
-  for(const code of ['472','1002','4R7','10L0','R022','01C','68X','10K','22R']) near(answer('smd',[code])[0],run('smd',code)[0]);
+  for(const code of ['472','1002','4R7','10L0','R022','01C','68X','10K','22R','010','51']) near(answer('smd',[code])[0],run('smd',code)[0]);
   for(const code of ['104K','229C','4n7','.047','2200 25V','n47']) near(answer('cap-code',[code])[0],1000*run('cap-code',code)[0]);
   const [ohms,,low]=run('colour-5',2,2,0,-3,1);
   same(answer('colour-5',[2,2,0,-3,1])[0],ohms,'colour-5');

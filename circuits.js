@@ -83,7 +83,7 @@ const circuits = (() => {
   // Codes that can be read in more than one way list every reading. The first one is the likeliest.
   const unknown=message=>Object.assign(RangeError('Not a known marking. '+message),{field:0,brief:'Not a known marking.'});
   const others=rows=>rows.length?rows:[['Other reading','none','']];
-  add('smd','SMD resistor code','Type the marking on a chip resistor: 3 or 4 digits, R or L as decimal point, or EIA-96.',
+  add('smd','SMD resistor code','Type the marking on a chip resistor: 2 to 4 digits, R or L as decimal point, or EIA-96.',
     [['Marking','472','','code',['472','1002','4R7','10L0','01C','22R']]],
     [String.raw`R=D\times10^{m}`, String.raw`R=\frac{D}{10^{k}}`, String.raw`R=\left\lfloor10^{2+\frac{n-1}{96}}\right\rceil\times10^{m}`],text=>{
       const [first,...more]=codes.resistor(text);

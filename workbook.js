@@ -140,23 +140,24 @@ const calculatorBook=(()=>{
       hints:['Choose another colour from the list in a blue cell.','A single black band marks a link with 0 Ω.']
     };
   }
-  // Excel also takes "4." or "+4" for a number. Only digits without leading zeros survive this comparison.
-  const digits='TEXT(VALUE(E1),"0")=E1';
+  // Excel also takes "4.", "+4" or "-4" for a number. Only digits without leading zeros pass.
+  const digits='AND(VALUE(E1)>=0,TEXT(VALUE(E1),"0")=E1)';
   // The first of several letters in a cell, or 0.
   const position=(letters,cell)=>[...letters].reduceRight((rest,letter)=>'IFERROR(FIND("'+letter+'",'+cell+'),'+rest+')','0');
   function resistorCells({value,letter}){
     return {
       inputs:[['Marking',value,''],['Tolerance letter',letter,'optional',['B','C','D','F','G','J','K','M']]],
-      // Text, length, place and kind of the letter, then its value as RKM code, as digits and as EIA-96 code.
+      // Text, length, place and kind of the letter, then its value as RKM code, as digits, as EIA-96 code and in milliohms.
       helpers:['UPPER(SUBSTITUTE(SUBSTITUTE(TRIM(B5)," ",""),"m","L"))','LEN(E1)',position('RLKMG','E1'),'IF(E3>0,MID(E1,E3,1),"")',
         'IFERROR(IF(AND(E3>0,OR(LEFT(E1,1)<>"0",E3=2)),VALUE(SUBSTITUTE(E1,E4,""))/10^(E2-E3)*10^(3*FIND(E4,"LRKMG")-6),""),"")',
         'IFERROR(IF(SUBSTITUTE(E1,"0","")="",0,IF(AND(E3=0,'+digits+',OR(E2=3,E2=4)),LEFT(E1,E2-1)*10^RIGHT(E1,1),"")),"")',
-        'IFERROR(IF(AND(E2=3,TEXT(VALUE(LEFT(E1,2)),"00")=LEFT(E1,2),VALUE(LEFT(E1,2))>0,VALUE(LEFT(E1,2))<97),ROUND(10^(2+(LEFT(E1,2)-1)/96),0)*10^(FIND(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(RIGHT(E1,1),"S","Y"),"R","X"),"H","B"),"ZYXABCDEF")-4),""),"")'],
-      rows:[['Resistance','Ω','IF(E1="","Check inputs",IF(E6<>"",E6,IF(E5<>"",E5,IF(E7<>"",E7,"Check inputs"))))'],
-        ['Tolerance','','IF(B14="Check inputs",B14,IF(B6<>"","±"&VLOOKUP(B6,'+letterTable+',2,FALSE)&"%",IF(B14=0,"none",IF(OR(E2>3,AND(E5="",E6="")),"±1%","±5%"))))'],
+        'IFERROR(IF(AND(E2=3,TEXT(VALUE(LEFT(E1,2)),"00")=LEFT(E1,2),VALUE(LEFT(E1,2))>0,VALUE(LEFT(E1,2))<97),ROUND(10^(2+(LEFT(E1,2)-1)/96),0)*10^(FIND(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(RIGHT(E1,1),"S","Y"),"R","X"),"H","B"),"ZYXABCDEF")-4),""),"")',
+        'IFERROR(IF(AND(OR(E2=2,AND(E2=3,LEFT(E1,1)="0")),TEXT(VALUE(RIGHT(E1,2)),"00")=RIGHT(E1,2),VALUE(RIGHT(E1,2))>0),RIGHT(E1,2)/1000,""),"")'],
+      rows:[['Resistance','Ω','IF(E1="","Check inputs",IF(E6<>"",E6,IF(E5<>"",E5,IF(E7<>"",E7,IF(E8<>"",E8,"Check inputs")))))'],
+        ['Tolerance','','IF(B14="Check inputs",B14,IF(B6<>"","±"&VLOOKUP(B6,'+letterTable+',2,FALSE)&"%",IF(OR(B14=0,E8<>""),"none",IF(OR(E2>3,AND(E5="",E6="")),"±1%","±5%"))))'],
         ['As EIA-96 code','Ω','IF(AND(E5<>"",E7<>""),E7,"none")'],
         ['With R and S swapped','Ω','IF(E7="","none",IF(RIGHT(E1,1)="R",E7/10,IF(RIGHT(E1,1)="S",E7*10,"none")))']],
-      hints:['Type another marking, such as 1002, 4R7 or 01C. L or a small m stands for mΩ.','Without a letter the tolerance is the usual one for the marking.']
+      hints:['Type another marking, such as 1002, 4R7, 01C or 010. L or a small m stands for mΩ.','Without a letter the tolerance is the usual one for the marking.']
     };
   }
   function capacitorCells({value,letter,volts}){

@@ -122,6 +122,8 @@ function schematic(tool,values,rows,{fmt,standard,series,format=(x,u)=>typeof x=
     const kinds=codes.layouts[bands.length];
     ink+=`<g transform="translate(20 ${y}) scale(1.7)">${bandedResistor(bands.map((x,i)=>codes.colour(kinds[i],x).fill),linked)}</g>`;
   }
+  // While its marking is edited, a part gets an outline. A line below the text would look like a bar of the code.
+  const outlined='class="case" data-input="0"';
   function printed(x,y,room,fill,lines){
     const size=Math.min(54,62/lines.length**0.5,...lines.map(line=>room/(0.6*line.length)));
     lines.forEach((line,i)=>{
@@ -148,7 +150,7 @@ function schematic(tool,values,rows,{fmt,standard,series,format=(x,u)=>typeof x=
     }else if(id==='smd'){
       height=190;
       const [{value,letter}]=codes.resistor(values[0]);
-      ink+=`<g stroke="#7f8798" stroke-width="1.500"><rect x="145" y="22" width="260" height="108" rx="5" fill="#c3c8d6"/><rect x="183" y="16" width="184" height="120" rx="3" fill="#23252b"/></g>`;
+      ink+=`<g stroke="#7f8798" stroke-width="1.500"><rect x="145" y="22" width="260" height="108" rx="5" fill="#c3c8d6"/><rect ${outlined} x="183" y="16" width="184" height="120" rx="3" fill="#23252b"/></g>`;
       printed(275,76,170,'#fff',[value+letter]);
       heading(275,177,result(0));
     }else{
@@ -157,13 +159,13 @@ function schematic(tool,values,rows,{fmt,standard,series,format=(x,u)=>typeof x=
       const [{chip,can}]=codes.capacitor(values[0]);
       const text=values[0].trim(), [,code,volts]=/^(.*[\sA-Zµ])(\d[\d.]*\s*k?V)$/i.exec(text)||[,text], lines=volts?[code.trim(),volts]:[code];
       if(chip){
-        ink+='<g stroke="#8a5a1c" stroke-width="1.500"><path d="M150 82h250v36H150z" fill="#c3c8d6"/><rect x="172" y="28" width="206" height="120" rx="5" fill="#e8ab4b"/><path d="M187 28h24v120h-24z" fill="#7a3f14" stroke="none"/></g>';
+        ink+=`<g stroke="#8a5a1c" stroke-width="1.500"><path d="M150 82h250v36H150z" fill="#c3c8d6"/><rect ${outlined} x="172" y="28" width="206" height="120" rx="5" fill="#e8ab4b"/><path d="M187 28h24v120h-24z" fill="#7a3f14" stroke="none"/></g>`;
         printed(293,88,140,'#3a1d06',lines);
       }else if(can){
-        ink+='<g stroke="#7f8798" stroke-width="1.500"><path d="M205 24h140v140H219l-14-14z" fill="#23252b"/><circle cx="275" cy="94" r="64" fill="#d5d9e4"/><path d="M231 47.500a64 64 0 0 0 0 93Z" fill="#23252b" stroke="none"/></g>';
+        ink+=`<g stroke="#7f8798" stroke-width="1.500"><path ${outlined} d="M205 24h140v140H219l-14-14z" fill="#23252b"/><circle cx="275" cy="94" r="64" fill="#d5d9e4"/><path d="M231 47.500a64 64 0 0 0 0 93Z" fill="#23252b" stroke="none"/></g>`;
         printed(287,94,92,'#20222a',lines);
       }else{
-        ink+='<path d="M237 130h6v62h-6ZM307 130h6v62h-6Z" fill="#9aa1b5" stroke="none"/><ellipse cx="275" cy="82" rx="118" ry="66" fill="#e2a457" stroke="#a96a22" stroke-width="1.500"/>';
+        ink+=`<path d="M237 130h6v62h-6ZM307 130h6v62h-6Z" fill="#9aa1b5" stroke="none"/><ellipse ${outlined} cx="275" cy="82" rx="118" ry="66" fill="#e2a457" stroke="#a96a22" stroke-width="1.500"/>`;
         printed(275,82,170,'#3a1d06',lines);
       }
       const spread=rows.find(([name])=>name==='Tolerance');

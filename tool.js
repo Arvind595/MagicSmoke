@@ -11,7 +11,7 @@ const roomy=matchMedia('(min-width: 660px) and (min-height: 600px)');
 const notes={
   'Resistors':'Preferred values follow IEC 60063. Ties round down. Color bands illustrate nominal values with example tolerances. Check actual component ratings.',
   colour:'Colours follow IEC 60062:2016. The bands are the digits d, the multiplier m as a power of ten and the tolerance t. A single black band marks a link with 0 Ω. Measure a resistor when its colours have faded or can be read from both ends.',
-  smd:'D stands for the digits, m for the power of ten, k for the digits behind the letter and n for the first two characters of an EIA-96 code. EIA-96 letters follow TT Electronics and IEC 60062. The usual tolerance is not part of the marking.',
+  smd:'D stands for the digits, m for the power of ten, k for the digits behind the letter and n for the two digits of EIA-96. Its letters follow TT Electronics and IEC 60062. The usual tolerance is not printed. Yageo adds a short bar below for 1% or better, and a bar above some low-ohm codes: 010 is 10 mΩ.',
   'cap-code':'D stands for the digits, m for the power of ten and k for the digits behind the letter or point. A third digit of 8 or 9 means ×0.01 or ×0.1. Tolerance letters follow IEC 60062. Check the voltage rating of the actual component.',
   'Capacitors & inductors':'Ideal parts. Reactance and resonance apply to sine waves. Check tolerance, voltage rating, DC bias, series resistance and self-resonance of the actual component.',
   'Wiring & batteries':'Steady current through copper with 17.24 nΩ·m at 20 °C. Check connectors, vias, insulation and cable rules. A current above the rated discharge shortens battery life.',

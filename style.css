@@ -115,7 +115,10 @@ h2{font-size:15px;font-weight:650}
 .paper text{fill:var(--ink);stroke:none}
 .paper .reading{fill:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}
 .paper [data-input]{cursor:pointer}
-.paper .lit{fill:var(--ink);text-decoration:underline;text-decoration-thickness:2.5px;text-underline-offset:4px}
+.paper text.lit{fill:var(--ink);text-decoration:underline;text-decoration-thickness:2.5px;text-underline-offset:4px}
+/* A bar below a printed code has a meaning on real parts, so the part gets an outline instead. */
+.paper .print.lit{text-decoration:none}
+.paper .case.lit{stroke:var(--accent);stroke-width:5}
 .paper .pointer.lit{display:inline;fill:var(--accent)}
 .stale .paper{opacity:.45}
 .stale :is(.reading,.print){visibility:hidden}

@@ -37,7 +37,7 @@ Serve this directory over HTTPS or localhost, because installation and offline u
 
 ## Live schematics
 
-All 81 calculators include a vector drawing. It is a schematic, or the component itself for the colour code and the printed markings. It updates on every valid edit, unit change, reset and accepted suggestion. While an input is invalid the drawing keeps its place without values. The input being edited is underlined in the drawing. Use the corner button for a larger view and scroll sideways inside it on small screens. Close it with the close button, Escape or the Android back gesture.
+All 81 calculators include a vector drawing. It is a schematic, or the component itself for the colour code and the printed markings. It updates on every valid edit, unit change, reset and accepted suggestion. While an input is invalid the drawing keeps its place without values. The input being edited is underlined in the drawing. A part with a printed marking gets an outline instead, because a line below the code would look like a bar that belongs to it. Use the corner button for a larger view and scroll sideways inside it on small screens. Close it with the close button, Escape or the Android back gesture.
 
 - Colored labels show live values. Additional model parameters appear below the schematic on wide screens and in the larger view. Calculated parts use the ideal design values shown in Results. The standard resistor finder shows the selected preferred value.
 - Dots indicate connected branches. Crossings without dots are separate nets. Equal resistor symbols such as R₀ indicate matching requirements when the calculator does not prescribe an absolute value.
@@ -74,6 +74,8 @@ Makers do not agree on everything. The app follows the standard and shows the ot
 - A letter behind three digits can be a tolerance or a unit. `470K` is 470 kΩ, but `103K` is 10 kΩ with 10%, because 103 is no standard value. Yageo prints a small m for milliohms where IEC 60062 has L.
 - The letter on a tantalum chip is its rated voltage, so `106J` is 10 µF with 5% or for 6.3 V. A plain number such as `100` is a code in pF, or µF on an electrolytic capacitor.
 - A grey tolerance band stands for ±0.01% since 2016, but TT Electronics TN004, [Vishay 49411](https://www.vishay.com/docs/49411/resistor_color_code_calculator.pdf) and Yageo’s MFP data sheet of April 2024 list ±0.05%. That series also has grey and white multipliers for ×0.001 and ×0.0001.
+- Yageo prints bars next to some codes. A short bar below the middle character marks 0603 parts with 1% or better, whose value reads as usual. A bar above appears on some low-ohm parts.
+- Some of these low-ohm parts carry milliohms without an R. `10` and `010` are 10 mΩ, `51` and `051` are 51 mΩ. By the same rule `100` could be 100 mΩ, but Yageo’s guide shows no such part, so the app only gives the usual 10 Ω.
 
 Dielectric codes such as X7R, two-character codes on small ceramic capacitors and colour codes of inductors are not decoded.
 

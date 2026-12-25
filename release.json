@@ -1,8 +1,8 @@
 {
-  "version": 6,
+  "version": 7,
   "highlights": [
-    "Resistor colour code for 3 to 6 bands, in both directions.",
-    "SMD resistor codes and capacitor markings, with every possible reading.",
-    "The Excel export decodes other colours and markings, too."
+    "The SMD resistor code reads low-ohm markings such as 010, which means 10 mΩ.",
+    "It also explains the bars above and below some markings.",
+    "Chip resistors and capacitors get an outline while you edit their marking. The old underline looked like part of the code."
   ]
 }

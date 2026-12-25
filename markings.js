@@ -60,6 +60,9 @@ const markings=(()=>{
     const code=text.replace(/\s/g,''), upper=code.toUpperCase(), found=[];
     const add=(ohms,reading)=>found.push({ohms:tidy(ohms),value:upper,letter:'',...reading});
     if(/^(0{1,4}|0R0*)$/.test(upper)) add(0,{how:'Zero-ohm link'});
+    // Yageo prints the milliohms of some low-ohm parts as two digits, or as three with a leading zero.
+    const low=/^0?(\d\d)$/.exec(upper);
+    if(low&&+low[1]) add(low[1]/1000,{rule:0,sum:+low[1]+'*'+tenTo(-3),how:'Number in mΩ (Yageo)'});
     const whole=/^([1-9]\d{1,2})(\d)([BCDFGJKM]?)$/.exec(upper), point=/^(0|[1-9]\d{0,2})?([LRKMG])(\d{0,4})([BCDFGJKM]?)$/.exec(upper);
     const readWhole=([,number,last,letter])=>add(number*10**last,{rule:0,sum:number+'*'+tenTo(last),how:number+' and '+zeros(+last),
       value:number+last,letter,label:'If the letter is a tolerance',usual:number>99?1:5});

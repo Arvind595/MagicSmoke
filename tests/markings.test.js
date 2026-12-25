@@ -69,7 +69,8 @@ test('Bands read from the other end only where every colour has a meaning',()=>{
 test('Chip resistor codes decode to the published examples',()=>{
   const examples={
     TT:{'472':4700,'1331':1330,'330':33,'4R7':4.7,'34R8':34.8,'07B':1150},
-    Yageo:{'244':240e3,'3160':316,'240':24,'6R8':6.8,'3R3':3.3,'88A':806,'2R2':2.2,'R22':0.22,'1002':10e3,'31R6':31.6,'R020':0.02,'R001':0.001,'0m50':0.0005,'0m20':0.0002,'0':0},
+    Yageo:{'244':240e3,'3160':316,'240':24,'6R8':6.8,'3R3':3.3,'88A':806,'2R2':2.2,'R22':0.22,'1002':10e3,'31R6':31.6,'R020':0.02,'R001':0.001,'0m50':0.0005,'0m20':0.0002,'0':0,
+      '10':0.01,'51':0.051,'010':0.01,'051':0.051},
     Vishay:{'10L0':0.01,'91L0':0.091,'R10':0.1,'9R1':9.1,'910':91,'101':100,'102':1e3,'917':910e6,'R976':0.976,'97R6':97.6,'9760':976,'1001':1e3,'9766':976e6},
     Rohm:{'L12':0.12e-3,'1L2':1.2e-3,'12L':12e-3,'R12':0.12,'1R2':1.2,'120':12,'121':120,'122':1200,'125':1.2e6,'129':12e9,
       'L127':0.127e-3,'1L27':1.27e-3,'12L7':12.7e-3,'R127':0.127,'12R7':12.7,'1270':127,'1273':127e3,'1279':127e9,'10R':10,'100R':100,'1K2':1200,'127K':127e3,'1M27':1.27e6,'10M':10e6,'1G0':1e9},
@@ -107,13 +108,15 @@ test('Ambiguous resistor codes list every reading, the likeliest first',()=>{
   assert.deepEqual(all('470K'),[[470e3,'If the letter is a unit'],[47,'If the letter is a tolerance']]);
   assert.deepEqual(all('103K').map(([ohms])=>ohms),[10e3,103e3]);
   assert.deepEqual(all('103J').map(([ohms])=>ohms),[10e3]);
-  for(const code of ['472','1002','4R7','10L0','01C','000']) assert.equal(all(code).length,1,code);
+  for(const code of ['472','1002','4R7','10L0','01C','000','010','51']) assert.equal(all(code).length,1,code);
 });
 test('Unknown resistor codes are rejected and letters give the tolerance',()=>{
-  for(const code of ['','47','047','0100','12345','R','4R7R','ABC','47Ω','4.7','<b>']) assert.equal(resistor(code),undefined,code);
+  for(const code of ['','4','0100','12345','R','4R7R','ABC','47Ω','4.7','<b>']) assert.equal(resistor(code),undefined,code);
   const tolerance=code=>{ const [{letter,usual}]=markings.resistor(code); return letter?markings.letters[letter][0]:usual; };
   // Yageo: two digits for 5 %, three for 1 % and lower.
   assert.deepEqual(['472','1002','4R7','31R6','01C','103J','1001F','4K7K','R47G'].map(tolerance),[5,1,5,1,1,5,1,10,2]);
+  // Its guide names no tolerance for codes in milliohms.
+  assert.deepEqual(['010','51'].map(tolerance),[undefined,undefined]);
 });
 
 test('Capacitor markings decode to the published examples',()=>{

@@ -1,5 +1,10 @@
 # MagicSmoke changelog
 
+## v0.7
+
+- The drawing of a chip resistor or capacitor no longer underlines the marking being edited. The part gets an outline instead, because a bar below the code has a meaning on real chip resistors.
+- The SMD resistor code and its Excel export read the milliohms on Yageo’s low-ohm parts, such as `010` and `51`. The page also explains the bars that Yageo prints above and below some codes.
+
 ## v0.6
 
 - Added a resistor colour code for 3 to 6 bands that also finds the colours of a value, an SMD resistor code decoder for 3 and 4 digits, R and L notation and EIA-96, and a capacitor marking decoder with tolerance letters and voltages.
