@@ -88,6 +88,7 @@ main{padding:0 calc(var(--gap) + var(--right)) calc(24px + var(--bottom)) calc(v
 .tile :is(.symbol,.terminal){stroke:var(--accent)}
 .tile .device{fill:var(--tint)}
 .tile .joint{display:none}
+.tile .print{stroke:none;font-family:Arial,sans-serif;font-weight:700}
 .tile b{font-size:12.5px;font-weight:550;line-height:1.25;overflow-wrap:anywhere}
 .tile small{display:none}
 .tile:hover{border-color:var(--accent)}
@@ -115,8 +116,9 @@ h2{font-size:15px;font-weight:650}
 .paper .reading{fill:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}
 .paper [data-input]{cursor:pointer}
 .paper .lit{fill:var(--ink);text-decoration:underline;text-decoration-thickness:2.5px;text-underline-offset:4px}
+.paper .pointer.lit{display:inline;fill:var(--accent)}
 .stale .paper{opacity:.45}
-.stale .reading{visibility:hidden}
+.stale :is(.reading,.print){visibility:hidden}
 .parameters{display:flex;flex-wrap:wrap;gap:4px 16px}
 .parameters span,#caption,#detail p{font-size:13px;color:var(--soft)}
 .parameters b{color:var(--accent);padding-left:3px}
@@ -146,11 +148,37 @@ button.match b{padding:4px 12px;border-radius:8px;background:var(--tint)}
 .parts .setting b{display:block;margin-bottom:3px;font-size:12.5px;font-weight:500;color:var(--soft)}
 .parts select{width:100%}
 
+/* Typed markings with examples, and colour bands above their palette. */
+.field.code{grid-template-columns:auto minmax(0,1fr);column-gap:16px}
+.code .entry input{font-size:20px;letter-spacing:.6px;text-align:center}
+.examples{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;padding:9px 0 5px}
+.examples button{min-height:36px;padding:0 11px;border:1px solid var(--line);border-radius:9px;font-size:14px;font-weight:550;color:var(--accent)}
+.examples button:active{background:var(--tint)}
+#fields[data-bands]{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:clamp(4px,1.3vw,5px);padding:8px 0 5px}
+.field.band{display:block;padding:0;border:0}
+.palette{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(4px,1.3vw,5px);padding-bottom:8px}
+.chip,.palette button{flex-direction:column;justify-content:center;gap:0;width:100%;min-height:52px;padding:4px 0;overflow:hidden;
+  border:1px solid var(--line);border-radius:10px;font-size:clamp(9.5px,3.1vw,12px);line-height:1.3;white-space:nowrap}
+.chip{min-height:70px;background:var(--inset)}
+.chip b{font-weight:600}
+.chip[aria-pressed=true]{border-color:var(--accent);background:var(--tint);box-shadow:inset 0 0 0 1px var(--accent)}
+.chip i,.palette i{width:calc(100% - 10px);height:15px;margin:3px 0;border:1px solid color-mix(in srgb,var(--ink) 32%,transparent);border-radius:4px}
+.chip small,.palette small{font-size:inherit;color:var(--soft)}
+/* Six bands leave little room on phones. */
+[data-bands="6"] .chip small{font-size:clamp(9px,2.85vw,11.5px)}
+.palette [aria-pressed=true]{border-color:var(--accent)}
+.palette button:active{background:var(--tint)}
+.palette button:disabled{opacity:.28}
+.palette .icon{width:18px;color:var(--accent)}
+@media(hover:hover){.examples button:hover,.palette button:not(:disabled):hover{border-color:var(--accent)}}
+
 .results h2{position:absolute;clip-path:inset(50%)}
 .result{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:0 12px;padding:9px 0;border-top:1px solid var(--line)}
 .result dt{color:var(--soft);font-size:15px}
 .result dd{font-weight:650;font-size:17px;text-align:right;font-variant-numeric:tabular-nums}
 .result .match{grid-column:1/-1;font-size:13px;font-weight:500}
+.result.text{grid-template-columns:minmax(min-content,1fr) fit-content(66%)}
+.result.text dd{font-size:15px;line-height:1.35}
 .result.lead{margin:6px 0;padding:10px 12px;border:0;border-radius:11px;background:var(--tint)}
 .result.lead+.result{border-top:0}
 .result.lead dt{color:var(--ink)}
@@ -195,12 +223,13 @@ summary::after{content:"";width:8px;height:8px;margin:-4px 4px 0 auto;border:sol
 [open]>summary::after{margin-top:4px;transform:rotate(225deg)}
 .formula>p{padding:10px 0 12px;font-size:13px}
 .equation{padding:14px 0;border-top:1px solid var(--line)}
+.unused>*{opacity:.45}
+.equation h3{margin:0 0 8px;font-size:13px;font-weight:600;text-align:center;color:var(--soft)}
 .display{min-height:44px;overflow-x:auto;overflow-y:hidden;font-size:15px}
 .display .katex-display{margin:0;padding:4px 0}
 .display .katex-display>.katex{width:max-content;margin-inline:auto}
 .copy-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:13px;color:var(--soft)}
 .copy-row .icon{width:16px;margin-right:-2px}
-.copy-row b{margin-right:4px;font-weight:550}
 .copy-row button{height:36px;padding:0 12px;border:1px solid var(--line);border-radius:9px;color:var(--ink);font-weight:550}
 .copy-row button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
 #manual-copy{width:100%;min-height:72px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--inset)}

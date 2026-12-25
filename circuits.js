@@ -1,14 +1,20 @@
 'use strict';
 
 const circuits = (() => {
+  const codes = typeof module==='undefined' ? markings : require('./markings');
   const catalog = [];
   let group = 'Resistors';
   // A field is [label, default, unit, kind]. Without a kind it must be positive. 'zero' also allows zero, 'signed'
-  // any number, 'whole' steps by one, and 'optional' may stay empty. A result is [label, value, unit, kind].
+  // any number, 'whole' steps by one, and 'optional' may stay empty. A result is [label, value, unit, kind, digits].
+  // digits asks for more significant digits than the user has chosen, where fewer would hide the result.
   // The kind 'effective' marks a resistance that is not a component, so it gets no preferred value.
+  // A colour band has the kind 'digit', 'power', 'tolerance' or 'drift' and holds the number its colour stands for.
+  // The kind 'code' holds text as it is printed on a part, followed by examples.
   // Tools with a choice share the tile of the tool named in choice.of. The page offers them as alternatives.
   function add(id, title, note, fields, formula, solve, choice) {
-    catalog.push({group,id,title,note,fields,formula,solve,choice});
+    // Decoders show a component instead of a circuit.
+    const component=fields[0][3]==='code'||choice?.of==='colour';
+    catalog.push({group,id,title,note,fields,formula,solve,choice,component});
   }
   function check(condition,message) {
     if (!condition) throw RangeError(message);
@@ -41,6 +47,52 @@ const circuits = (() => {
   add('series','Standard resistor finder','Find a preferred resistor and compare the adjacent standard values.',
     [['Target resistance',4730,'Ω']], [String.raw`\mathrm{Error}=\frac{R_{\mathrm{std}}-R_{\mathrm{target}}}{R_{\mathrm{target}}}\times100\%`],
     x=>[['Target resistance',x,'Ω']]);
+  // Every number of bands is a calculator of its own. part and fill carry the resistor over when the choice changes.
+  const bandNames=['1st digit','2nd digit','3rd digit'], number={2:'10\\,d_1+d_2',3:'100\\,d_1+10\\,d_2+d_3'};
+  const bandFormula=digits=>'R=('+number[digits]+')\\times10^{m}', ohmic=(label,x,digits)=>[label,x,'Ω','effective',digits];
+  for(const [count,example] of [[3,[4,7,2]],[4,[4,7,2,5]],[5,[4,7,0,1,1]],[6,[4,7,0,1,1,100]]]) {
+    const kinds=codes.layouts[count], digits=kinds.indexOf('power');
+    add(count===4?'colour':'colour-'+count,'Resistor colour code',
+      'Choose a colour for each band. Hold the resistor with the wider band or the wider gap on the right.',
+      kinds.map((kind,i)=>[{power:'Multiplier',tolerance:'Tolerance',drift:'Drift'}[kind]||bandNames[i],example[i],'',kind]),
+      [bandFormula(digits), String.raw`\Delta R=\frac{t}{100}R`],(...values)=>{
+        const ohms=codes.resistance(values), turned=codes.turn(values), [tolerance=20,drift]=values.slice(digits+1);
+        // Enough digits to tell a limit from the value, so ±0.01% of 10 kΩ gives 10.001 kΩ.
+        const precision=1+Math.ceil(2-Math.log10(tolerance));
+        const limit=(label,sign)=>ohmic(label,codes.tidy(ohms*(1+sign*tolerance/100)),precision);
+        return [ohmic('Resistance',ohms),['Tolerance','±'+tolerance+'%',''],
+          limit('Minimum',-1),limit('Maximum',1),
+          ...drift?[['Temperature coefficient','±'+drift+' ppm/K','']]:[],
+          turned?ohmic('From the other end',codes.resistance(turned)):['From the other end','not possible','']];
+      },{of:'colour',name:'Bands',label:count+' bands',
+        part:values=>({ohms:codes.resistance(values),rest:values.slice(digits+1)}),
+        fill({ohms,rest}){
+          const values=[...codes.encode(ohms,count)||[],...example.slice(digits+1).map((x,i)=>rest[i]??x)];
+          // Three digits do not fit on two bands. The tool then keeps its own colours.
+          return values.length===count&&codes.resistance(values)===ohms?values:undefined;
+        }});
+  }
+  add('colour-value','Resistor colour code','Colours of the closest resistors with four bands and 5% or five bands and 1%.',
+    [r('Resistance',4.7)],[bandFormula(2),bandFormula(3)],value=>[[4,5],[5,1]].flatMap(([count,tolerance])=>{
+      const bands=codes.encode(1000*value,count);
+      check(bands,'Bands cover 1 mΩ to 99 GΩ.');
+      bands.push(tolerance);
+      const names=bands.map((x,i)=>codes.colour(codes.layouts[count][i],x).name).join(', ');
+      return [ohmic('With '+count+' bands',codes.resistance(bands)),[count+'-band colours',names[0]+names.slice(1).toLowerCase(),'']];
+    }),{of:'colour',name:'Bands',label:'Value to bands',part:([value])=>({ohms:codes.tidy(value*1000),rest:[]}),fill:({ohms})=>[codes.tidy(ohms/1000)]});
+  // Codes that can be read in more than one way list every reading. The first one is the likeliest.
+  const unknown=message=>Object.assign(RangeError('Not a known marking. '+message),{field:0,brief:'Not a known marking.'});
+  const others=rows=>rows.length?rows:[['Other reading','none','']];
+  add('smd','SMD resistor code','Type the marking on a chip resistor: 3 or 4 digits, R or L as decimal point, or EIA-96.',
+    [['Marking','472','','code',['472','1002','4R7','10L0','01C','22R']]],
+    [String.raw`R=D\times10^{m}`, String.raw`R=\frac{D}{10^{k}}`, String.raw`R=\left\lfloor10^{2+\frac{n-1}{96}}\right\rceil\times10^{m}`],text=>{
+      const [first,...more]=codes.resistor(text);
+      if(!first) throw unknown('Use 3 or 4 digits such as 472, a decimal point such as 4R7 or 10L0, or EIA-96 such as 01C.');
+      const {ohms,how,letter,usual}=first;
+      return [ohmic('Resistance',ohms),['Read as',how,''],
+        ...letter?[['Tolerance','±'+codes.letters[letter][0]+'%','']]:usual?[['Usual tolerance','±'+usual+'%','']]:[],
+        ...others(more.map(({label,ohms})=>ohmic(label,ohms)))];
+    });
   // Two to five parts. Series resistors and parallel capacitors add up, the others add as reciprocals.
   function combine(id,title,note,[symbol,name,unit,first,second],adds) {
     const [one,two,last]=['1','2','n'].map(i=>adds?symbol+'_'+i:String.raw`\frac{1}{${symbol}_${i}}`);
@@ -87,6 +139,21 @@ const circuits = (() => {
     });
 
   group = 'Capacitors & inductors';
+  const shown=x=>String(Number(x.toPrecision(12)));
+  // The same capacitance in the other units that are in use for its size.
+  const same=pF=>pF<1000?shown(pF/1000)+' nF':pF<1e6?shown(pF)+' pF = '+shown(pF/1e6)+' µF':pF<1e9?shown(pF/1000)+' nF':shown(pF/1e6)+' µF';
+  add('cap-code','Capacitor marking','Type the marking on a capacitor, such as 104K, 4n7 or .047, with the voltage if it is printed.',
+    [['Marking','104K','','code',['104K','4n7','229C','2A104J','106J']]],
+    [String.raw`C=D\times10^{m}`, String.raw`C=\frac{D}{10^{k}}`],text=>{
+      const [first,...more]=codes.capacitor(text);
+      if(!first) throw unknown('Use 3 digits such as 104, a letter such as 4n7 or a number such as .047, then a tolerance letter or voltage.');
+      const {pF,how,letter,volts}=first, spread=letter&&codes.spread(pF,letter);
+      return [['Capacitance',pF/1000,'nF'],['Same value',same(pF),''],['Read as',how,''],
+        ...spread?[['Tolerance',spread.text,''],['Minimum',spread.low/1000,'nF'],['Maximum',spread.high/1000,'nF']]:[],
+        ...volts?[['Rated voltage',volts,'V']]:[],
+        ...others(more.map(({label,chip,letter,volts,pF})=>
+          chip?[label,volts,'V']:letter?[label,codes.spread(pF,letter).text,'']:[label,pF/1000,'nF']))];
+    });
   const capacitors=['C','capacitance','nF',100,220];
   combine('c-series','Capacitors in series','The smallest capacitor sees the highest voltage.',capacitors,false);
   combine('c-parallel','Capacitors in parallel','Every capacitor sees the same voltage.',capacitors,true);
@@ -456,6 +523,8 @@ const circuits = (() => {
     tool.fields.forEach(([label,,,kind],field)=>{
       const x=inputs[field];
       try {
+        if(kind==='code') return check(typeof x==='string'&&x.trim(),'Enter the marking.');
+        if(codes.isBand(kind)) return check(codes.colour(kind,x),'Choose a colour for '+label+'.');
         check(Number.isFinite(x),'Enter a number for '+label+'.');
         const zero=kind==='zero'||kind==='optional';
         if(kind!=='signed') check(zero?x>=0:x>0,label+(zero?' cannot be negative.':' must be positive.'));

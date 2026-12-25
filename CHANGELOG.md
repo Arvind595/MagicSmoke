@@ -2,6 +2,10 @@
 
 ## v0.6
 
+- Added a resistor colour code for 3 to 6 bands that also finds the colours of a value, an SMD resistor code decoder for 3 and 4 digits, R and L notation and EIA-96, and a capacitor marking decoder with tolerance letters and voltages.
+- Markings that can be read in more than one way, such as `22R` or `106J`, list every reading with the likeliest first.
+- The Excel export of a decoder decodes other colours and markings, too.
+- The standard resistor finder and the colour code share one drawing. Rules with a name show it above the equation.
 - Labels in the band-pass filter and linear ramp drawings no longer touch a line, and the enlarge button stays clear of labels on narrow phones.
 
 ## v0.5

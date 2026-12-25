@@ -2,9 +2,10 @@
 
 // Collect everything synchronously so edits during rendering never mix two designs.
 function reportSnapshot(tool,{values,match},{inputs,results}){
-  return {title:tool.title,group:tool.group,inputs,results,
-    drawing:$('#drawing svg').cloneNode(true),equations:equationExports(tool,values,match?.value),
-    caption:$('#drawing').dataset.caption||'',note:notes[tool.group],version:$('#version').textContent};
+  return {title:tool.title,group:tool.group,inputs,results,heading:tool.component?'COMPONENT':'CIRCUIT SCHEMATIC',
+    // A marking follows one of several equations. The others have no numbers.
+    drawing:$('#drawing svg').cloneNode(true),equations:equationExports(tool,values,match?.value).filter(({numeric})=>numeric),
+    caption:$('#drawing').dataset.caption||'',note:noteOf(tool),version:$('#version').textContent};
 }
 
 const calculatorReport=(()=>{
@@ -81,7 +82,8 @@ const calculatorReport=(()=>{
         const y=136+i*23;
         if(i%2===0) box(x,y,w,22,pale,3);
         text(key,x+7,y+15,9.5,soft,false,'left',w*.55);
-        text(value,x+w-7,y+15,10,accent,false,'right',w*.4);
+        // Long values, such as a list of colours, may use the space that the label leaves.
+        text(value,x+w-7,y+15,10,accent,false,'right',Math.max(w*.4,w-22-doc.getTextWidth(key)));
       });
     }
     header();
@@ -89,7 +91,7 @@ const calculatorReport=(()=>{
     table(data.inputs,'INPUTS',left,col,ink);
     table(data.results,'RESULTS',left+col+16,col,purple);
     let y=136+Math.max(data.inputs.length,data.results.length)*23+25;
-    text('CIRCUIT SCHEMATIC',left,y,10,purple,true);
+    text(data.heading,left,y,10,purple,true);
     y+=11;
     const style=document.createElementNS('http://www.w3.org/2000/svg','style');
     style.textContent=svgStyles;

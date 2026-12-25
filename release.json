@@ -1,8 +1,8 @@
 {
-  "version": 5,
+  "version": 6,
   "highlights": [
-    "14 everyday calculators: Ohm’s law, series and parallel parts, dividers, reactance, resonance, RC timing, PCB traces, wires and batteries.",
-    "Ohm’s law works from any two known values.",
-    "Wire sizes accept mm² or AWG, and copper thickness µm, mil or oz."
+    "Resistor colour code for 3 to 6 bands, in both directions.",
+    "SMD resistor codes and capacitor markings, with every possible reading.",
+    "The Excel export decodes other colours and markings, too."
   ]
 }

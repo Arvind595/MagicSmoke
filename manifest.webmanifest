@@ -1,7 +1,7 @@
 {
   "name": "MagicSmoke Electronics Toolkit",
   "short_name": "MagicSmoke",
-  "description": "78 electronics calculators with live schematics, standard resistor values, and PDF or Excel export. Works offline.",
+  "description": "81 electronics calculators with live schematics, resistor colour codes, component markings, and PDF or Excel export. Works offline.",
   "id": "./",
   "scope": "./",
   "start_url": "./index.html",
@@ -19,6 +19,7 @@
   ],
   "screenshots": [
     { "src": "screenshots/phone-overview.png", "sizes": "720x1280", "type": "image/png", "form_factor": "narrow", "label": "Every calculator with its schematic" },
+    { "src": "screenshots/phone-colour.png", "sizes": "720x1280", "type": "image/png", "form_factor": "narrow", "label": "Resistor colour code" },
     { "src": "screenshots/phone-divider.png", "sizes": "720x1280", "type": "image/png", "form_factor": "narrow", "label": "Live schematic and results" },
     { "src": "screenshots/phone-resistor.png", "sizes": "720x1280", "type": "image/png", "form_factor": "narrow", "label": "Standard resistor finder" },
     { "src": "screenshots/phone-555.png", "sizes": "720x1280", "type": "image/png", "form_factor": "narrow", "label": "Results stay in view while you type" },

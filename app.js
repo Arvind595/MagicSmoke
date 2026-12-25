@@ -30,6 +30,7 @@ const paths={
   NE555:'M2 17h4V7h6v10h6V7h4',
   '3-pin regulators':'M5 4h14v11H5ZM8 15v6m4-6v6m4-6v6M10 8h4',
   reset:'M4 5v6h6M4 11a8 8 0 1 1 2 7',
+  turn:'M4 8h15l-4-4M20 16H5l4 4',
   arrow:'M9 6l6 6-6 6',
   copy:'M9 9h11v12H9zM5 15H3V3h11v2',
   share:'M12 15V3m-4 4 4-4 4 4M7 11H5v10h14V11h-2',
@@ -125,6 +126,8 @@ function select(key,title,detail=''){
 let query='';
 const aliases={
   ohm:'ohms volt ampere watt',series:'e series preferred colour color code',led:'ballast series resistor',
+  colour:'color bands rings stripes decoder 3 4 5 6 band inverse value to colours',
+  smd:'chip decoder eia-96 0603 0805 1206 zero ohm jumper milliohm 103 472 1002','cap-code':'decoder ceramic film tantalum mlcc picofarad tolerance letter voltage 104 473 105',
   'r-series':'total equivalent','r-parallel':'total equivalent','c-series':'total equivalent','c-parallel':'total equivalent',
   divider:'potential divider','divider-out':'potential divider','divider-3':'potential divider voltage',
   xc:'impedance',xl:'impedance coil choke',lc:'rlc tank coil frequency',rc:'time constant tau delay',
@@ -182,10 +185,10 @@ let filter='All', launcherScroll=0;
 const thumbnails=new Map();
 function thumbnail(tool){
   if(!thumbnails.has(tool)){
-    // The tool's own schematic without labels makes a recognizable icon.
+    // The tool's own schematic without labels makes a recognizable icon. Text printed on a part stays.
     const values=tool.fields.map(field=>field[1]);
     const {svg}=schematic(tool,values,calculate(tool,values),{fmt,series:prefs.series});
-    thumbnails.set(tool,svg.replace(/<(text|title|desc)\b[^]*?<\/\1>/g,'').replace(/role="img" aria-label="[^"]*"/,'aria-hidden="true"'));
+    thumbnails.set(tool,svg.replace(/<(text|title|desc)\b(?! class="print")[^]*?<\/\1>/g,'').replace(/ data-input="\d+"/g,'').replace(/role="img" aria-label="[^"]*"/,'aria-hidden="true"'));
   }
   return thumbnails.get(tool);
 }

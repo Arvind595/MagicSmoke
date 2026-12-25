@@ -1,9 +1,24 @@
 'use strict';
 
+// A resistor of 300 by 88 units with its colour bands. The standard resistor finder shows it on its own.
+// Linked bands belong to an input and have a pointer for the one that is being edited.
+function bandedResistor(fills,linked=false){
+  const places={3:[78,113,142],4:[78,113,142,211],5:[78,110,137,164,211],6:[78,107,131,155,187,216]}[fills.length];
+  const body='<path d="M54 33Q54 14 73 14H90Q99 14 109 19H191Q201 14 210 14H227Q246 14 246 33V55Q246 74 227 74H210Q201 74 191 69H109Q99 74 90 74H73Q54 74 54 55Z" fill="';
+  const shine='url(#resistor-shine)';
+  return `<defs><linearGradient id="resistor-shine" x2="0" y2="1"><stop stop-color="#221b1c" stop-opacity=".16"/><stop offset=".28" stop-color="#fff" stop-opacity=".38"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#321b1d" stop-opacity=".38"/></linearGradient></defs>
+    <g stroke="none"><rect y="40" width="300" height="8" rx="4" fill="#c1c8d9"/><rect y="40" width="300" height="8" rx="4" fill="${shine}"/>
+    ${body}${fills.length>4?'#88c2de':'#efcc96'}"/>${fills.map((fill,i)=>{
+      const x=places[i], end=x<100||x>205;
+      return `<rect class="band"${linked?` data-input="${i}"`:''} x="${x}" y="${end?14:19}" width="13" height="${end?60:50}" style="fill:${fill}" stroke="#000" stroke-opacity=".3" stroke-width=".7"/>`;
+    }).join('')}<g pointer-events="none">${body}${shine}"/></g>
+    ${linked?places.map((x,i)=>`<path class="pointer" data-input="${i}" d="M${x-2} 88l8.500-10 8.500 10Z" display="none"/>`).join(''):''}</g>`;
+}
+
 // Each drawing uses the same validated inputs and result rows as the calculator.
 // Dimensions are SVG user units. Inputs, output parts and net names stay separate.
 function schematic(tool,values,rows,{fmt,standard,series,format=(x,u)=>typeof x==='number'?(fmt(x)+(u?' '+u:'')):x}){
-  const id=tool.id;
+  const id=tool.id, codes=typeof module==='undefined'?markings:require('./markings');
   let width=640,height=300,ink='',caption='';
   const used=new Set();
   const entered=i=>format(values[i],tool.fields[i][2]);
@@ -100,6 +115,60 @@ function schematic(tool,values,rows,{fmt,standard,series,format=(x,u)=>typeof x=
       if(n<last){dot(x,60);dot(x,220);}
     });
     pair(width/2,260,'Total',result());
+  }
+  // ---- Components with a marking. They show the part itself, so the printed text also stays in the overview. ----
+  const heading=(x,y,text)=>{ink+=`<text x="${x}" y="${y}" text-anchor="middle" class="reading">${text}</text>`;};
+  function resistorWith(bands,y,linked){
+    const kinds=codes.layouts[bands.length];
+    ink+=`<g transform="translate(20 ${y}) scale(1.7)">${bandedResistor(bands.map((x,i)=>codes.colour(kinds[i],x).fill),linked)}</g>`;
+  }
+  function printed(x,y,room,fill,lines){
+    const size=Math.min(54,62/lines.length**0.5,...lines.map(line=>room/(0.6*line.length)));
+    lines.forEach((line,i)=>{
+      ink+=`<text class="print" data-input="0" x="${x}" y="${(y+size*(0.36+1.05*(i-(lines.length-1)/2))).toFixed(1)}" text-anchor="middle" style="fill:${fill};font-size:${size.toFixed(1)}px">${line}</text>`;
+    });
+  }
+  function marked(){
+    width=550;
+    if(id!=='colour-value') values.forEach((_,i)=>used.add(i));
+    if(id==='colour-value'){
+      height=372;
+      const [four,five]=[[4,5],[5,1]].map(([count,tolerance])=>[...codes.encode(values[0]*1000,count),tolerance]);
+      resistorWith(four,6);heading(275,172,'4 bands, '+result(0));
+      resistorWith(five,190);heading(275,356,'5 bands, '+result(2));
+      if(five[3]===-3) caption='Yageo precision resistors have a grey band instead of pink.';
+    }else if(tool.choice){
+      height=200;
+      resistorWith(values,6,true);
+      heading(275,187,result(0)+' '+rows[1][1]);
+      const at=codes.layouts[values.length].indexOf('power'), power=values[at];
+      if(values[at+1]===0.01) caption='Grey stands for ±0.01% since IEC 60062:2016. Older resistors and many makers use it for ±0.05%.';
+      else if(power===8||power===9) caption='On precision resistors from Yageo a '+(power===8?'grey':'white')+' multiplier stands for ×'+(power===8?0.001:0.0001)+
+        ', here '+format(codes.resistance(Object.assign([...values],{[at]:power===8?-3:-4})),'Ω')+'.';
+    }else if(id==='smd'){
+      height=190;
+      const [{value,letter}]=codes.resistor(values[0]);
+      ink+=`<g stroke="#7f8798" stroke-width="1.500"><rect x="145" y="22" width="260" height="108" rx="5" fill="#c3c8d6"/><rect x="183" y="16" width="184" height="120" rx="3" fill="#23252b"/></g>`;
+      printed(275,76,170,'#fff',[value+letter]);
+      heading(275,177,result(0));
+    }else{
+      height=236;
+      // The first reading decides on the part: a tantalum chip, an electrolytic can or a ceramic capacitor.
+      const [{chip,can}]=codes.capacitor(values[0]);
+      const text=values[0].trim(), [,code,volts]=/^(.*[\sA-Zµ])(\d[\d.]*\s*k?V)$/i.exec(text)||[,text], lines=volts?[code.trim(),volts]:[code];
+      if(chip){
+        ink+='<g stroke="#8a5a1c" stroke-width="1.500"><path d="M150 82h250v36H150z" fill="#c3c8d6"/><rect x="172" y="28" width="206" height="120" rx="5" fill="#e8ab4b"/><path d="M187 28h24v120h-24z" fill="#7a3f14" stroke="none"/></g>';
+        printed(293,88,140,'#3a1d06',lines);
+      }else if(can){
+        ink+='<g stroke="#7f8798" stroke-width="1.500"><path d="M205 24h140v140H219l-14-14z" fill="#23252b"/><circle cx="275" cy="94" r="64" fill="#d5d9e4"/><path d="M231 47.500a64 64 0 0 0 0 93Z" fill="#23252b" stroke="none"/></g>';
+        printed(287,94,92,'#20222a',lines);
+      }else{
+        ink+='<path d="M237 130h6v62h-6ZM307 130h6v62h-6Z" fill="#9aa1b5" stroke="none"/><ellipse cx="275" cy="82" rx="118" ry="66" fill="#e2a457" stroke="#a96a22" stroke-width="1.500"/>';
+        printed(275,82,170,'#3a1d06',lines);
+      }
+      const spread=rows.find(([name])=>name==='Tolerance');
+      heading(275,223,result(0)+(spread?' '+spread[1]:chip||can?', '+format(rows.find(([name])=>name==='Rated voltage')?.[1],'V'):''));
+    }
   }
   // Resistors between two rails with an output at every inner node.
   function ladder(taps){
@@ -595,14 +664,15 @@ function schematic(tool,values,rows,{fmt,standard,series,format=(x,u)=>typeof x=
     }
   }
 
-  if(tool.group==='Resistors') resistors();
+  if(tool.component) marked();
+  else if(tool.group==='Resistors') resistors();
   else if(tool.group==='Capacitors & inductors') reactive();
   else if(tool.group==='Wiring & batteries') wiring();
   else if(tool.group==='Op-amps') amplifier();
   else if(tool.group==='NE555') timer();
   else regulator();
   const extra=tool.fields.flatMap(([name,,,kind],i)=>used.has(i)||(kind==='optional'&&!values[i])?[]:[[name,entered(i),i]]);
-  const svg=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${tool.title} schematic" xmlns="http://www.w3.org/2000/svg">
+  const svg=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${tool.title}${tool.component?'':' schematic'}" xmlns="http://www.w3.org/2000/svg">
     <title>${tool.title}</title><desc>${tool.note}</desc>${ink}</svg>`;
   return {svg,caption,extra};
 }

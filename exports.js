@@ -2,7 +2,9 @@
 
 // One row per displayed equation. Lowercase letters refer to the calculator
 // fields in order, in their displayed units. The finder adds the preferred value.
+// A function returns the expression for the current inputs, or nothing when the equation does not apply to them.
 const equationExports=(()=>{
+  const codes=typeof module==='undefined'?markings:require('./markings');
   const cutoff=['1000000/(2*PI()*a*b)','Hz'];
   const gain=['1+d/c','V/V'];
   const lowTime=['b*c*LN(2)/1000','ms'];
@@ -15,7 +17,18 @@ const equationExports=(()=>{
   const sum=inputs=>fitted(inputs,x=>x), reciprocal=inputs=>'1/('+fitted(inputs,x=>'1/'+x)+')';
   // 0.0254² converts mil² to mm². The thickness is in µm.
   const area=k=>'(a/('+k+'*b^0.44))^(1/0.725)', trace=k=>['0.64516/c*'+area(k),'mm'];
+  const twoDigits='(10*a+b)*10^c', threeDigits='(100*a+10*b+c)*10^d';
+  // Digits and power of ten of the closest bands for a value in kΩ.
+  const bands=(count,expr)=>([value])=>substitute(expr,codes.encode(1000*value,count));
+  const rule=(kind,index)=>([text])=>{ const [first]=codes[kind](text); return first?.rule===index?first.sum:undefined; };
   const templates={
+    colour:[[twoDigits,'Ω'],[twoDigits+'*d/100','Ω']],
+    'colour-3':[[twoDigits,'Ω'],[twoDigits+'*20/100','Ω']],
+    'colour-5':[[threeDigits,'Ω'],[threeDigits+'*e/100','Ω']],
+    'colour-6':[[threeDigits,'Ω'],[threeDigits+'*e/100','Ω']],
+    'colour-value':[[bands(4,twoDigits),'Ω','4 bands'],[bands(5,threeDigits),'Ω','5 bands']],
+    smd:[[rule('resistor',0),'Ω','Digits'],[rule('resistor',1),'Ω','Decimal point'],[rule('resistor',2),'Ω','EIA-96']],
+    'cap-code':[[rule('capacitor',0),'pF','Digits'],[rule('capacitor',1),'pF','Letter or point']],
     ohm:[['a/b','mA'],['a^2/b','mW']],
     'ohm-vi':[['a/b','kΩ'],['a*b','mW']],
     'ohm-ir':[['a*b','V'],['a^2*b','mW']],
@@ -137,8 +150,9 @@ const equationExports=(()=>{
         symbolic=tool.formula[0].replace('{th}',index?'{fall}':'{rise}')
           .replace('V_{\\mathrm{out}}',high?'V_H':'V_L');
       }
-      if(!values) return {symbolic,unit,label};
-      const code=substitute(typeof expr==='function'?expr(inputs):expr,inputs);
+      const chosen=values&&typeof expr==='function'?expr(inputs):expr;
+      if(!values||!chosen) return {symbolic,unit,label};
+      const code=substitute(chosen,inputs);
       return {symbolic,unit,label,excel:'='+code,
         numeric:numericTex(tool.id,index,symbolic,code,inputs,unit)};
     });

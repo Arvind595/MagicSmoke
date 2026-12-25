@@ -3,6 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {match,names}=require('./series');
 const {catalog,calculate}=require('./circuits');
+const markings=require('./markings');
 function run(id,...inputs) {
   const tool=catalog.find(t=>t.id===id);
   assert.ok(tool,id);
@@ -206,6 +207,43 @@ test('Regulator design, dropout and thermal limits',()=>{
   near(run('tl431',5,2.5,10,0)[0],10);
   assert.throws(()=>run('sink',25,25,125,4,1));
 });
+test('Colour code tools show the limits, and changing the number of bands keeps the resistor',()=>{
+  const tool=id=>catalog.find(t=>t.id===id);
+  assert.deepEqual(run('colour',4,7,2,5),[4700,'±5%',4465,4935,'not possible']);
+  assert.deepEqual(run('colour-3',4,7,2).slice(0,2),[4700,'±20%']);
+  assert.deepEqual(run('colour-5',1,0,0,1,1),[1000,'±1%',990,1010,110]);
+  assert.equal(run('colour-6',1,0,0,1,1,50)[4],'±50 ppm/K');
+  // Four digits would show 10 kΩ for both the value and its limit.
+  for(const [tolerance,most,digits] of [[0.01,10001,5],[0.02,10002,5],[0.05,10005,5],[0.1,10010,4],[1,10100,3],[10,11000,2]]){
+    const [,limit,,,needed]=calculate(tool('colour-5'),[1,0,0,2,tolerance]).find(([label])=>label==='Maximum');
+    assert.deepEqual([limit,needed],[most,digits]);
+    assert.notEqual(limit.toPrecision(needed),(10000).toPrecision(needed));
+  }
+  assert.deepEqual(run('colour-value',4.99),[5000,'Green, black, red, gold',4990,'Yellow, white, white, brown, brown']);
+  assert.throws(()=>run('colour',10,7,2,5),error=>error instanceof RangeError&&error.field===0);
+  assert.throws(()=>run('colour',4,7,2,20),error=>error.field===3);
+  assert.throws(()=>run('colour-value',1e9),RangeError);
+  const change=(from,values,to)=>tool(to).choice.fill(tool(from).choice.part(values));
+  assert.deepEqual(change('colour',[4,7,2,10],'colour-5'),[4,7,0,1,10]);
+  assert.deepEqual(change('colour-6',[4,7,0,1,1,50],'colour'),[4,7,2,1]);
+  assert.deepEqual(change('colour-3',[4,7,2],'colour-6'),[4,7,0,1,1,100]);
+  assert.deepEqual(change('colour',[2,2,-2,5],'colour-value'),[0.00022]);
+  assert.deepEqual(change('colour-value',[8.2],'colour'),[8,2,2,5]);
+  // 4.99 kΩ needs three digits.
+  assert.equal(change('colour-5',[4,9,9,1,1],'colour'),undefined);
+});
+test('Markings list what they mean and every other reading',()=>{
+  const rows=(id,text)=>Object.fromEntries(calculate(catalog.find(t=>t.id===id),[text]).map(([label,x])=>[label,x]));
+  assert.deepEqual(rows('smd','472'),{Resistance:4700,'Read as':'47 and 2 zeros','Usual tolerance':'±5%','Other reading':'none'});
+  assert.deepEqual(rows('smd','22R'),{Resistance:22,'Read as':'Number in Ω','Usual tolerance':'±5%','As EIA-96 code':16.5,'With R and S swapped':1.65});
+  assert.deepEqual(rows('smd','000'),{Resistance:0,'Read as':'Zero-ohm link','Other reading':'none'});
+  assert.deepEqual(rows('cap-code','104K'),{Capacitance:100,'Same value':'100000 pF = 0.1 µF','Read as':'10 and 4 zeros, in pF',Tolerance:'±10%',Minimum:90,Maximum:110,'Other reading':'none'});
+  assert.equal(rows('cap-code','106J')['If the letter is a voltage'],6.3);
+  assert.deepEqual([rows('cap-code','227A')['Rated voltage'],rows('cap-code','226C')['If the letter is a tolerance']],[10,'±0.25%']);
+  assert.equal(rows('cap-code','2200 25V')['Same value'],'2200 µF');
+  for(const id of ['smd','cap-code']) for(const text of ['','xyz','<b>',undefined,472])
+    assert.throws(()=>run(id,text),error=>error instanceof RangeError&&error.field===0,id+' '+text);
+});
 test('Design estimates reflect the suggested standard components',()=>{
   const {realized}=require('./circuits');
   near(realized.led([5,2,10],[330])[0][1],3000/330);
@@ -224,18 +262,22 @@ function diagram(tool,values){
   if(tool.id==='series') options.standard=match(values[0],'E24').value+' Ω';
   return schematic(tool,values,calculate(tool,values),options);
 }
+// Another valid entry for an input: a different marking, a different colour or a slightly larger number.
+function another(tool,index,x){
+  const [,,,kind,examples]=tool.fields[index];
+  if(kind==='code') return examples.find(text=>text!==x);
+  if(markings.isBand(kind)) return markings.steps(kind).find(step=>step!==x);
+  return tool.id==='divider555'&&index===1?4:x===0?0.1:x*1.05;
+}
 test('All calculator diagrams render and respond to each input',()=>{
   for(const tool of catalog){
     const defaults=tool.fields.map(f=>f[1]);
     const original=diagram(tool,defaults);
     assert.match(original.svg,/<svg .*viewBox=/,tool.id);
-    assert.match(original.svg,/<path /,tool.id);
+    assert.match(original.svg,/<(path|rect) /,tool.id);
     assert.doesNotMatch(JSON.stringify(original),/NaN|Infinity|undefined/,tool.id);
     for(const [index,[label]] of tool.fields.entries()){
-      const next=defaults.slice();
-      next[index]=next[index]===0 ? 0.1 : next[index]*1.05;
-      if(tool.id==='divider555' && index===1) next[index]=4;
-      const changed=diagram(tool,next);
+      const changed=diagram(tool,defaults.with(index,another(tool,index,defaults[index])));
       assert.notDeepEqual(changed,original,tool.id+' '+label);
     }
   }
@@ -251,6 +293,20 @@ test('Every input is linked to its value in the diagram, or listed as a paramete
     assert.deepEqual([...linked].sort((a,b)=>a-b),expected,tool.id);
     assert.doesNotMatch(svg+JSON.stringify(extra)+caption,/[\ue000-\uf8ff]/,tool.id);
   }
+});
+test('Component drawings show the marking, its colours and the likeliest part',()=>{
+  const draw=(id,...v)=>diagram(catalog.find(t=>t.id===id),v);
+  const fills=svg=>[...svg.matchAll(/class="band"[^>]*style="fill:([^"]+)"/g)].map(m=>markings.palette.find(({fill})=>fill===m[1]).name);
+  assert.deepEqual(fills(draw('colour-5',1,0,2,-1,0.5).svg),['Brown','Black','Red','Gold','Green']);
+  assert.deepEqual(fills(draw('colour-value',4.7).svg),['Yellow','Violet','Red','Gold','Yellow','Violet','Black','Brown','Brown']);
+  assert.match(draw('smd','4r7').svg,/class="print"[^>]*>4R7</);
+  assert.match(draw('cap-code','473K 330V').svg,/>473K<[^]*>330V</);
+  assert.match(draw('cap-code','100 16V').svg,/<circle/);
+  // Makers differ on grey, so the drawing says so.
+  assert.match(draw('colour',1,0,2,0.01).caption,/±0\.05%/);
+  assert.match(draw('colour-5',2,2,0,8,1).caption,/Yageo.*0\.22 Ω/);
+  assert.match(draw('colour-value',0.00022).caption,/grey band instead of pink/);
+  assert.equal(draw('colour',4,7,2,5).caption,'');
 });
 test('Validation names the input that needs attention',()=>{
   const tool=catalog.find(t=>t.id==='divider');
@@ -289,8 +345,12 @@ test('Every formula offers symbolic LaTeX, substituted LaTeX and Excel',()=>{
     const values=tool.fields.map(f=>f[1]);
     const entries=exportEquations(tool,values,4700);
     assert.equal(entries.length,tool.id.startsWith('schmitt-')?2:tool.formula.length);
+    assert.ok(entries.some(({excel})=>excel),tool.id);
     for(const {symbolic,numeric,excel} of entries){
-      for(const tex of [symbolic,numeric]) katex.renderToString(tex,{strict:'error'});
+      katex.renderToString(symbolic,{strict:'error'});
+      // A marking follows one of several equations. The others have no numbers.
+      if(tool.fields[0][3]==='code'&&!excel&&!numeric) continue;
+      katex.renderToString(numeric,{strict:'error'});
       assert.ok(excel.startsWith('='),tool.id);
       assert.doesNotMatch(excel.replace(/"[^"]*"/g,''),/[a-z]|NaN|Infinity/);
     }
@@ -308,7 +368,7 @@ test('Copied formulas reflect signs, unit conversions and preferred parts',()=>{
 
 const calculatorBook=require('./workbook');
 test('Excel exports keep input cells editable and use formulas for every result',async()=>{
-  for(const tool of catalog){
+  for(const tool of catalog.filter(t=>!t.component)){
     const values=tool.fields.map(f=>f[1]);
     const book=calculatorBook.build(tool,values);
     const sheet=book.getWorksheet('Calculator');
@@ -323,14 +383,25 @@ test('Excel exports keep input cells editable and use formulas for every result'
   }
 });
 // Evaluates the part of the Excel formula language that the exports use. Unary minus binds before ^ as in Excel.
-// cell returns the value of a row in column B.
-function excel(formula,cell=()=>undefined){
-  const tokens=formula.match(/"[^"]*"|\d+(?:\.\d+)?(?:E[+-]?\d+)?|[A-Z]\d+(?::[A-Z]\d+)?(?!\()|[A-Z][A-Z\d]*|[<>]=|<>|[^\s]/g);
-  const functions={PI:()=>Math.PI,SQRT:Math.sqrt,LN:Math.log,LOG10:Math.log10,EXP:Math.exp,ATAN:Math.atan,ABS:Math.abs,INT:Math.floor,
-    IF:(test,yes,no)=>test?yes:no,AND:(...list)=>list.every(Boolean),OR:(...list)=>list.some(Boolean),ISNUMBER:Number.isFinite,
-    COUNT:list=>list.filter(Number.isFinite).length,IFERROR:(x,other)=>typeof x!=='number'||Number.isFinite(x)?x:other};
-  const levels=[{'=':(a,b)=>a===b,'<>':(a,b)=>a!==b,'<':(a,b)=>a<b,'>':(a,b)=>a>b,'<=':(a,b)=>a<=b,'>=':(a,b)=>a>=b},
-    {'+':(a,b)=>a+b,'-':(a,b)=>a-b},{'*':(a,b)=>a*b,'/':(a,b)=>a/b},{'^':(a,b)=>a**b}];
+// cell returns the value of a cell such as B14, table the rows of a range on another sheet. NaN stands for every error.
+function excel(formula,cell=()=>undefined,table){
+  const tokens=formula.match(/"[^"]*"|\w+!\$[A-Z]\$\d+:\$[A-Z]\$\d+|\d+(?:\.\d+)?(?:E[+-]?\d+)?|[A-Z]\d+(?::[A-Z]\d+)?(?!\()|[A-Z][A-Z\d]*|[<>]=|<>|[^\s]/g);
+  // Texts such as "47" count as numbers in arithmetic, an empty text does not.
+  const number=x=>typeof x==='string'?(x.trim()?Number(x):NaN):Number(x), text=x=>String(x??''), found=i=>i<0?NaN:i+1;
+  const failed=x=>typeof x==='number'&&Number.isNaN(x), numeric=f=>(...list)=>{ const x=f(...list.map(number)); return Number.isFinite(x)?x:NaN; };
+  const functions={PI:()=>Math.PI,SQRT:Math.sqrt,LN:Math.log,LOG10:numeric(Math.log10),EXP:Math.exp,ATAN:Math.atan,ABS:Math.abs,INT:numeric(Math.floor),
+    IF:(test,yes,no)=>failed(test)?NaN:test?yes:no,AND:(...list)=>list.some(failed)?NaN:list.every(Boolean),OR:(...list)=>list.some(failed)?NaN:list.some(Boolean),
+    ISNUMBER:Number.isFinite,COUNT:list=>list.filter(Number.isFinite).length,IFERROR:(x,other)=>typeof x!=='number'||Number.isFinite(x)?x:other,
+    MAX:numeric(Math.max),MOD:numeric((a,b)=>a-b*Math.floor(a/b)),ROUND:numeric((x,digits)=>Math.round(x*10**digits)/10**digits),
+    LEFT:(x,n)=>text(x).slice(0,n),RIGHT:(x,n)=>n?text(x).slice(-n):'',MID:(x,from,n)=>text(x).substr(from-1,n),LEN:x=>text(x).length,VALUE:number,
+    TEXT:(x,format)=>failed(x)?NaN:String(Math.round(x)).padStart(format.length,'0'),NOT:x=>failed(x)?NaN:!x,
+    UPPER:x=>text(x).toUpperCase(),LOWER:x=>text(x).toLowerCase(),TRIM:x=>text(x).trim(),SUBSTITUTE:(x,from,to)=>text(x).replaceAll(from,to),
+    FIND:(part,x)=>part===''?1:found(text(x).indexOf(part)),CHOOSE:(i,...list)=>list[i-1]??NaN,INDEX:(rows,i)=>rows[i-1]?.[0]??NaN,
+    MATCH:(x,rows)=>found(rows.findIndex(row=>row[0]===x)),TRUE:()=>true,FALSE:()=>false,
+    VLOOKUP:(x,rows,column)=>rows.find(row=>text(row[0]).toUpperCase()===text(x).toUpperCase())?.[column-1]??NaN};
+  const compare=f=>(a,b)=>failed(a)||failed(b)?NaN:f(a??'',b??''), math=f=>(a,b)=>f(number(a),number(b));
+  const levels=[{'=':compare((a,b)=>a===b),'<>':compare((a,b)=>a!==b),'<':compare((a,b)=>a<b),'>':compare((a,b)=>a>b),'<=':compare((a,b)=>a<=b),'>=':compare((a,b)=>a>=b)},
+    {'&':(a,b)=>failed(a)||failed(b)?NaN:text(a)+text(b)},{'+':math((a,b)=>a+b),'-':math((a,b)=>a-b)},{'*':math((a,b)=>a*b),'/':math((a,b)=>a/b)},{'^':math((a,b)=>a**b)}];
   let at=0;
   function value(level=0){
     if(level===levels.length) return single();
@@ -340,19 +411,21 @@ function excel(formula,cell=()=>undefined){
   }
   function single(){
     const token=tokens[at++];
-    if(token==='-') return -single();
+    if(token==='-') return -number(single());
     if(token==='('){ const inner=value(); at++; return inner; }
     if(token.startsWith('"')) return token.slice(1,-1);
     if(/^\d/.test(token)) return Number(token);
+    if(token.includes('!')) return table(token);
+    if(token==='TRUE'||token==='FALSE') return token==='TRUE';
     if(Object.hasOwn(functions,token)){
       const list=[];
       for(at++;tokens[at]!==')';) { list.push(value()); if(tokens[at]===',') at++; }
       at++;
       return functions[token](...list);
     }
+    assert.match(token,/^[BE]\d+(:B\d+)?$/,'Unknown name in '+formula);
     const [from,to]=token.split(':').map(name=>Number(name.slice(1)));
-    assert.match(token,/^B\d+(:B\d+)?$/,'Unknown name in '+formula);
-    return to?Array.from({length:to-from+1},(_,i)=>cell(from+i)):cell(from)??0;
+    return to?Array.from({length:to-from+1},(_,i)=>cell('B'+(from+i))):cell(token)??0;
   }
   const result=value();
   assert.equal(at,tokens.length,'Trailing text in '+formula);
@@ -360,9 +433,17 @@ function excel(formula,cell=()=>undefined){
 }
 // Recalculates a workbook with other inputs. Results may refer to each other in any order.
 function recalculate(sheet,values){
-  const cell=row=>row<14?values[row-5]:excel(sheet.getCell('B'+row).formula,cell);
+  const known=new Map(values.map((x,i)=>['B'+(5+i),x]));
+  const cell=name=>{
+    if(!known.has(name)) known.set(name,name.startsWith('B')&&name.slice(1)<14?undefined:excel(sheet.getCell(name).formula,cell,table));
+    return known.get(name);
+  };
+  const table=range=>{
+    const [,name,left,top,right,bottom]=/^(\w+)!\$([A-Z])\$(\d+):\$([A-Z])\$(\d+)$/.exec(range), other=sheet.workbook.getWorksheet(name), start=left.charCodeAt(0);
+    return Array.from({length:bottom-top+1},(_,i)=>Array.from({length:right.charCodeAt(0)-start+1},(_,j)=>other.getCell(+top+i,start-64+j).value));
+  };
   const results=[];
-  for(let row=14;sheet.getCell('B'+row).formula;row++) results.push(cell(row));
+  for(let row=14;sheet.getCell('B'+row).formula;row++) results.push(cell('B'+row));
   return results;
 }
 function same(actual,expected,label){
@@ -371,7 +452,7 @@ function same(actual,expected,label){
 }
 test('Workbook formulas recalculate to the displayed results and reject invalid inputs',()=>{
   assert.equal(excel('-2^2+IF(1>=2,1,3)*(4-1)'),13);
-  for(const tool of catalog.filter(t=>t.id!=='series')){
+  for(const tool of catalog.filter(t=>t.id!=='series'&&!t.component)){
     const defaults=tool.fields.map(f=>f[1]);
     const sheet=calculatorBook.build(tool,defaults).getWorksheet('Calculator');
     // The defaults, then every input changed on its own. Optional parts are fitted this way.
@@ -384,6 +465,65 @@ test('Workbook formulas recalculate to the displayed results and reject invalid 
     const required=tool.fields.findIndex(([,,,kind])=>kind===undefined||kind==='whole');
     for(const broken of [undefined,'text',0]) if(required>=0)
       assert.ok(recalculate(sheet,defaults.with(required,broken)).every(x=>x==='Check inputs'),tool.id+' accepts '+broken);
+  }
+});
+// The workbook of a decoder, its blue cells and the results as { label: value }.
+function decoderBook(id,values){
+  const sheet=calculatorBook.build(catalog.find(t=>t.id===id),values).getWorksheet('Calculator'), inputs=[], labels=[];
+  for(let row=5;sheet.getCell('A'+row).value;row++) inputs.push(sheet.getCell('B'+row).value);
+  for(let row=14;sheet.getCell('B'+row).formula;row++) labels.push(sheet.getCell('A'+row).value);
+  return {sheet,inputs,decode:cells=>Object.fromEntries(recalculate(sheet,cells).map((x,i)=>[labels[i],x]))};
+}
+// Rows that a marking does not have say none.
+function sameRows(actual,id,values){
+  const expected=Object.fromEntries(calculate(catalog.find(t=>t.id===id),values).map(([label,x])=>[label.replace('Usual t','T'),x]));
+  for(const [label,x] of Object.entries(actual)) same(x,expected[label]??'none',id+' '+values+' '+label);
+}
+test('A colour code workbook decodes every choice from its lists',()=>{
+  for(const id of ['colour-3','colour','colour-5','colour-6']){
+    const {fields}=catalog.find(t=>t.id===id), defaults=fields.map(f=>f[1]), {sheet,inputs,decode}=decoderBook(id,defaults);
+    const name=(value,i)=>markings.colour(fields[i][3],value).name;
+    assert.deepEqual(inputs,defaults.map(name));
+    fields.forEach(([,,,kind],i)=>{
+      const {type,formulae}=sheet.getCell('B'+(5+i)).dataValidation;
+      assert.deepEqual([type,formulae[0].slice(1,-1).split(',').sort()],['list',markings.steps(kind).map(x=>name(x,i)).sort()]);
+      for(const value of markings.steps(kind)) sameRows(decode(defaults.with(i,value).map(name)),id,defaults.with(i,value));
+    });
+    const ends=fields.map(([,,,kind])=>markings.steps(kind).at(-1));
+    sameRows(decode(ends.map(name)),id,ends);
+    assert.equal(decode(['Purple',...inputs.slice(1)]).Resistance,'Check inputs');
+  }
+  const {inputs,decode}=decoderBook('colour-value',[4.99]);
+  assert.deepEqual(inputs,[4.99]);
+  for(const value of [4.99,4.7,0.00022,0.0000047,0.996,0.9996,1000,82e6]) sameRows(decode([value]),'colour-value',[value]);
+  for(const value of ['',0,-1,1e9]) assert.equal(decode([value])['With 4 bands'],'Check inputs',String(value));
+});
+test('A marking workbook decodes other codes that are typed into it',()=>{
+  const smd=decoderBook('smd',['472']);
+  assert.deepEqual(smd.inputs,['472','']);
+  // Text cells keep leading zeros.
+  assert.equal(smd.sheet.getCell('B5').numFmt,'@');
+  const codes=['472','1002','330','100','129','1279','4R7','R022','0R22','12L','L12','10L0','0m50','4K7','10K','1M0','2G2','127K','000','0','0000','22R','01R','22S','103J','1001F','470K','103K','4R7J'];
+  for(let place=1;place<=96;place++) for(const letter of 'YXABCDEFSRHZ') codes.push(String(place).padStart(2,'0')+letter);
+  for(const code of codes){
+    const [{value,letter}]=markings.resistor(code);
+    sameRows(smd.decode([value,letter]),'smd',[code]);
+  }
+  for(const code of ['','97C','00A','047','47','12345','hello','R','4.7','+47','1.C']) assert.equal(smd.decode([code,'']).Resistance,'Check inputs',code);
+  const capacitor=decoderBook('cap-code',['473K 330V']);
+  assert.deepEqual(capacitor.inputs,['473','K',330]);
+  for(const code of ['473K 330V','104','104K','105J','229C','508B','4R7D','R50','4n7','n47K','100n','u47','47µ','0.1µF','2m2','2F2','.047J','4.7','47','5F','104Z','104S','2A104J','1H104M','106J','227A','226C','V 104L','100 16V','2200 25V','100D']){
+    const [{value,letter,volts}]=markings.capacitor(code);
+    sameRows(capacitor.decode([value,letter,volts??'']),'cap-code',[code]);
+  }
+  assert.equal(capacitor.decode(['104','','2A'])['Rated voltage'],100);
+  assert.equal(capacitor.decode(['104','','0J'])['Rated voltage'],6.3);
+  for(const code of ['','hello','047','1044','+47']) assert.equal(capacitor.decode([code,'','']).Capacitance,'Check inputs',code);
+  // Every exported workbook also shows the results of its own marking.
+  for(const [id,code] of [['smd','22R'],['smd','000'],['cap-code','106J'],['cap-code','2200 25V'],['cap-code','4n7']]){
+    const {sheet,inputs,decode}=decoderBook(id,[code]);
+    sameRows(decode(inputs),id,[code]);
+    Object.values(decode(inputs)).forEach((x,i)=>same(sheet.getCell('B'+(14+i)).result,x,id+' '+code));
   }
 });
 test('Workbook limits match the calculators and optional cells may be cleared',()=>{
@@ -400,7 +540,7 @@ test('Workbook limits match the calculators and optional cells may be cleared',(
   }
 });
 test('Copied Excel formulas of the everyday calculators return the displayed results',()=>{
-  const everyday=catalog.filter(t=>t.choice||/^([rc]-|divider-|xc|xl|lc|rc|trace|wire|battery)/.test(t.id));
+  const everyday=catalog.filter(t=>t.choice?.of==='ohm'||/^([rc]-|divider-|xc|xl|lc|rc|trace|wire|battery)/.test(t.id));
   assert.equal(everyday.length,19);
   for(const tool of everyday){
     const values=tool.fields.map(([,x],i)=>x===0&&i===3?0:x*1.07), rows=calculate(tool,values);
@@ -409,6 +549,15 @@ test('Copied Excel formulas of the everyday calculators return the displayed res
       assert.ok(rows.some(([,x,u])=>u===unit&&Math.abs(x-answer)<=1e-9*Math.abs(x)),tool.id+' '+code+' = '+answer);
     }
   }
+});
+test('Copied Excel formulas of the decoders return the decoded value',()=>{
+  const answer=(id,values)=>exportEquations(catalog.find(t=>t.id===id),values).filter(({excel:code})=>code).map(({excel:code})=>excel(code.slice(1)));
+  for(const code of ['472','1002','4R7','10L0','R022','01C','68X','10K','22R']) near(answer('smd',[code])[0],run('smd',code)[0]);
+  for(const code of ['104K','229C','4n7','.047','2200 25V','n47']) near(answer('cap-code',[code])[0],1000*run('cap-code',code)[0]);
+  const [ohms,,low]=run('colour-5',2,2,0,-3,1);
+  same(answer('colour-5',[2,2,0,-3,1])[0],ohms,'colour-5');
+  same(answer('colour-5',[2,2,0,-3,1])[1],ohms-low,'colour-5 tolerance');
+  assert.deepEqual(answer('colour-value',[4.99]),[5000,4990]);
 });
 test('Excel finder keeps the selected series and rounding rule',()=>{
   const book=calculatorBook.build(catalog.find(t=>t.id==='series'),[4730],{series:'E12',rule:'up'});
