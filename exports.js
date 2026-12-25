@@ -10,10 +10,32 @@ const equationExports=(()=>{
   const filter=[cutoff,gain], sk=[cutoff,gain,['1/(2-d/c)','']];
   const power=[['IF(a-b<e,"Insufficient input",((a-b)*c+a*d)/1000)','W']];
   const adjust=[['(a-c)/(c/b+d/1000000)','Ω']];
+  // Positions that are not fitted stay out of the copied formula.
+  const fitted=(inputs,term)=>[...'abcde'].filter((_,i)=>inputs[i]>0).map(term).join('+');
+  const sum=inputs=>fitted(inputs,x=>x), reciprocal=inputs=>'1/('+fitted(inputs,x=>'1/'+x)+')';
+  // 0.0254² converts mil² to mm². The thickness is in µm.
+  const area=k=>'(a/('+k+'*b^0.44))^(1/0.725)', trace=k=>['0.64516/c*'+area(k),'mm'];
   const templates={
+    ohm:[['a/b','mA'],['a^2/b','mW']],
+    'ohm-vi':[['a/b','kΩ'],['a*b','mW']],
+    'ohm-ir':[['a*b','V'],['a^2*b','mW']],
+    'ohm-pv':[['a/b','mA'],['b^2/a','kΩ']],
+    'ohm-pi':[['a/b','V'],['a/b^2','kΩ']],
+    'ohm-pr':[['SQRT(a*b)','V'],['SQRT(a/b)','mA']],
     series:[['(b-a)/a*100','%']],
+    'r-series':[[sum,'kΩ']],'r-parallel':[[reciprocal,'kΩ']],
+    'divider-out':[['d+(a-d)*c/(b+c)','V'],['b*c/(b+c)','kΩ']],
     divider:[['c*b/(a-b)','kΩ']],
+    'divider-3':[['e+(a-e)*(c+d)/(b+c+d)','V'],['e+(a-e)*d/(b+c+d)','V']],
     led:[['1000*(a-b)/c','Ω']],
+    'c-series':[[reciprocal,'nF']],'c-parallel':[[sum,'nF']],
+    xc:[['1000000000/(2*PI()*a*b)','Ω']],
+    xl:[['2*PI()*a*b/1000','Ω']],
+    lc:[['1000000/(2*PI()*SQRT(a*b/1000))','Hz'],['SQRT(1000*a/b)/c',''],['1000000*c/(2*PI()*a)','Hz']],
+    rc:[['b+(a-b)*EXP(-e*1000/(c*d))','V'],['c*d/1000','ms']],
+    trace:[trace(0.048),trace(0.024),['1000*a*d*(1+0.00393*(b+e-20))/(58*0.64516*'+area(0.048)+')','mV']],
+    wire:[['2*e*c*b/d/1000','V'],['2*e*c*b^2/d/1000','W']],
+    battery:[['a*c/100/b','h']],
     inverting:[['-c/b','V/V'],['-c/b*a','V']],
     'non-inverting':[['1+c/b','V/V'],['(1+c/b)*a','V']],
     'design-inv':[['a*b','kΩ']],
@@ -84,7 +106,8 @@ const equationExports=(()=>{
 
   // Use the same scaled arithmetic for both numeric export formats.
   function numericTex(id,index,symbolic,expr,inputs,unit){
-    const math=source=>source.replace(/(\d+(?:\.\d+)?)E([+-]?\d+)/g,'{$1\\times 10^{$2}}')
+    const math=source=>source.replace(/\^\(([^()]+)\)|\^([\d.]+)/g,(_,group,n)=>'^{'+(group||n)+'}')
+      .replace(/(\d+(?:\.\d+)?)E([+-]?\d+)/g,'{$1\\times 10^{$2}}')
       .replaceAll('PI()','\\pi ').replaceAll('LN','\\ln ').replaceAll('ATAN','\\arctan ')
       .replaceAll('SQRT','\\operatorname{sqrt}').replaceAll('EXP','\\exp ')
       .replaceAll('*','\\cdot ').replaceAll('/','\\div ')
@@ -115,7 +138,7 @@ const equationExports=(()=>{
           .replace('V_{\\mathrm{out}}',high?'V_H':'V_L');
       }
       if(!values) return {symbolic,unit,label};
-      const code=substitute(expr,inputs);
+      const code=substitute(typeof expr==='function'?expr(inputs):expr,inputs);
       return {symbolic,unit,label,excel:'='+code,
         numeric:numericTex(tool.id,index,symbolic,code,inputs,unit)};
     });

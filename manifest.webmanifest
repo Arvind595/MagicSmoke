@@ -1,7 +1,7 @@
 {
   "name": "MagicSmoke Electronics Toolkit",
   "short_name": "MagicSmoke",
-  "description": "64 electronics calculators with live schematics, standard resistor values, and PDF or Excel export. Works offline.",
+  "description": "78 electronics calculators with live schematics, standard resistor values, and PDF or Excel export. Works offline.",
   "id": "./",
   "scope": "./",
   "start_url": "./index.html",

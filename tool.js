@@ -9,11 +9,14 @@ const roomy=matchMedia('(min-width: 660px) and (min-height: 600px)');
 
 const notes={
   'Resistors':'Preferred values follow IEC 60063. Ties round down. Color bands illustrate nominal values with example tolerances. Check actual component ratings.',
+  'Capacitors & inductors':'Ideal parts. Reactance and resonance apply to sine waves. Check tolerance, voltage rating, DC bias, series resistance and self-resonance of the actual component.',
+  'Wiring & batteries':'Steady current through copper with 17.24 nΩ·m at 20 °C. Check connectors, vias, insulation and cable rules. A current above the rated discharge shortens battery life.',
   'Op-amps':'Ideal op-amp model. Check supply rails, common-mode range, output current, bandwidth and slew rate before building.',
   NE555:'Ideal NE555 thresholds and discharge switch. Check supply range, discharge current, capacitor leakage and component tolerances.',
   '3-pin regulators':'Check the exact part’s pinout, bypass capacitors, dropout, minimum load, current and thermal limits against its data sheet.'
 };
-const isResistance=unit=>units.options(unit).includes('Ω');
+// Takes a field or a result. A reactance, for example, is no component and gets no preferred value.
+const isResistor=([,,unit,kind])=>kind!=='effective'&&units.options(unit).includes('Ω');
 const inOhms=(x,unit)=>units.convert(x,unit,'Ω');
 const fmt=(x,n=+prefs.digits)=>Number(x.toPrecision(n)).toString().replace(/^-/,'−');
 function show(x,unit){
@@ -28,9 +31,9 @@ function ohms(x){
 const errorText=n=>n===0?'Exact match':(n>0?'+':'')+fmt(n,3)+'%';
 
 // ---- Preferred resistors ----
-function suggestion(x,unit,index){
-  if(prefs.hints==='Hide'||!isResistance(unit)||!(x>0)) return '';
-  const {value,error}=preferred.match(inOhms(x,unit),prefs.series,prefs.rule);
+function suggestion(x,item,index){
+  if(prefs.hints==='Hide'||!isResistor(item)||!(x>0)) return '';
+  const {value,error}=preferred.match(inOhms(x,item[2]),prefs.series,prefs.rule);
   const text=error?`${prefs.series} → ${ohms(value)} (${errorText(error)})`:`${prefs.series} exact match`;
   if(index===undefined) return `<dd class="match">${text}</dd>`;
   // An exact input needs no action, so it does not take a line of its own.
@@ -75,7 +78,7 @@ function comparison(x){
 function realized(values,rows){
   const evaluate=prefs.hints!=='Hide'&&circuits.realized[active.id];
   if(!evaluate) return '';
-  const parts=rows.filter(([,x,unit])=>isResistance(unit)&&x>0);
+  const parts=rows.filter(row=>isResistor(row)&&row[1]>0);
   const rounded=parts.map(([,x,u])=>units.convert(preferred.match(inOhms(x,u),prefs.series,prefs.rule).value,'Ω',u));
   if(!rounded.length || rounded.every((x,i)=>Math.abs(x-parts[i][1])<=x*1e-13)) return '';
   const results=evaluate(values,rounded);
@@ -147,14 +150,20 @@ async function copyText(text,done){
 // ---- Inputs ----
 const fieldRows=()=>[...document.querySelectorAll('#fields .field')];
 const unitOf=row=>row.querySelector('select')?.value??active.fields[row.dataset.index][2];
-const readRow=row=>units.read(row.querySelector('input').value,unitOf(row));
+// A part that is not fitted is an empty input here and a zero in the calculation.
+const readRow=row=>{
+  const text=row.querySelector('input').value, unit=unitOf(row);
+  const empty=active.fields[row.dataset.index][3]==='optional'&&!text.trim();
+  return empty?{value:0,unit}:units.read(text,unit);
+};
+const initial=([,value,unit,kind])=>[kind==='optional'&&!value?'':String(value),unit];
 function fieldRow([name,,unit,kind],i,all){
   const choices=units.options(unit);
   return `<div class="field" data-index="${i}">
     <label for="i${i}">${name}</label>
     <div class="entry">
       ${kind==='signed'?`<button type="button" class="sign" tabindex="-1" aria-label="Change sign of ${name}">±</button>`:''}
-      <input id="i${i}" type="text" inputmode="decimal" enterkeyhint="${i<all.length-1?'next':'done'}" autocomplete="off" spellcheck="false">
+      <input id="i${i}" type="text" inputmode="decimal" enterkeyhint="${i<all.length-1?'next':'done'}" autocomplete="off" spellcheck="false"${kind==='optional'?' placeholder="none"':''}>
       ${choices.length>1?`<select aria-label="${name} unit">${choices.map(u=>`<option>${u}</option>`).join('')}</select>`:`<span class="unit">${unit}</span>`}
     </div>
     <div class="hint"></div></div>`;
@@ -167,24 +176,23 @@ function setRow(row,text,unit){
 function fillInputs(draft){
   const usable=Array.isArray(draft)&&draft.length===active.fields.length&&draft.every(Array.isArray);
   fieldRows().forEach((row,i)=>{
-    const [,value,unit]=active.fields[i];
-    const [text,chosen]=usable?draft[i]:[String(value),unit];
+    const unit=active.fields[i][2], [text,chosen]=usable?draft[i]:initial(active.fields[i]);
     setRow(row,text,units.options(unit).includes(chosen)?chosen:unit);
   });
 }
 const readDraft=()=>fieldRows().map(row=>[row.querySelector('input').value,unitOf(row)]);
 function remember(){
   const draft=readDraft();
-  const untouched=draft.every(([text,unit],i)=>text===String(active.fields[i][1])&&unit===active.fields[i][2]);
+  const untouched=draft.every((entry,i)=>String(entry)===String(initial(active.fields[i])));
   if(untouched) delete drafts[active.id]; else drafts[active.id]=draft;
   saveDrafts();
 }
 // Arrow keys walk through preferred resistors, or change the second significant digit of other values.
 function nudge(row,up){
   const {value,unit}=readRow(row);
-  const [,,,kind]=active.fields[row.dataset.index];
+  const field=active.fields[row.dataset.index], [,,,kind]=field;
   if(!Number.isFinite(value)) return;
-  if(isResistance(unit)&&value>0){
+  if(isResistor(field)&&value>0){
     const m=preferred.match(inOhms(value,unit),prefs.series,up?'up':'down');
     const [next,scaled]=units.scale(m.error===0?(up?m.above:m.below):m.value,'Ω');
     setRow(row,String(next),scaled);
@@ -192,9 +200,10 @@ function nudge(row,up){
     const size=Math.abs(value)||1, exponent=Math.floor(Math.log10(size)+1e-9);
     // 100 steps down to 99 and back, so both directions retrace the same values.
     const shrinking=value!==0&&up===value<0, edge=shrinking&&size<=10**exponent*(1+1e-9);
-    const step=kind==='whole'?1:10**(exponent-(edge?2:1));
+    const gauge=unit==='AWG', step=kind==='whole'||gauge?1:10**(exponent-(edge?2:1));
     const next=Number((value+(up?step:-step)).toPrecision(12));
-    if(kind!=='signed'&&(kind==='zero'?next<0:next<=0)) return;
+    // Wire gauges continue below zero.
+    if(kind!=='signed'&&!gauge&&(kind==='zero'||kind==='optional'?next<0:next<=0)) return;
     setRow(row,String(next),unit);
   }
   update();
@@ -209,8 +218,8 @@ function connectInputs(){
     // Turn a typed marking such as 4k7 into 4.7 with the matching unit.
     const row=event.target.closest('.field');
     if(event.target.matches('input')){
-      const text=event.target.value, {value,unit}=readRow(row);
-      if(Number.isFinite(value)&&/[^\d.eE+-]/.test(text.trim())){ setRow(row,String(value),unit); update(); }
+      const typed=event.target.value, {value,unit,text=String(value)}=readRow(row);
+      if(Number.isFinite(value)&&/[^\d.eE+/-]/.test(typed.trim())){ setRow(row,text,unit); update(); }
     }
   };
   // Entering a field selects its value, so typing replaces it. A pointer places the caret
@@ -285,7 +294,8 @@ function update(){
   try {
     const rows=calculate(active,values);
     const match=active.id==='series'?preferred.match(values[0],prefs.series,prefs.rule):null;
-    outcome={values,rows,match,entered:read.map(({value,unit})=>`${String(value).replace(/^-/,'−')} ${unit}`.trim())};
+    outcome={values,rows,match,entered:read.map(({value,unit,text=String(value)},i)=>
+      value||active.fields[i][3]!=='optional'?`${text.replace(/^-/,'−')} ${unit}`.trim():'')};
     renderDiagram(values,rows);
     if(match){
       $('#output').innerHTML=finder(values[0]);
@@ -293,11 +303,11 @@ function update(){
       dock(prefs.series+' · '+labels[prefs.rule],ohms(match.value),errorText(match.error));
       announce(ohms(match.value));
     }else{
-      rowsOnPage.forEach((row,i)=>row.querySelector('.hint').innerHTML=suggestion(values[i],active.fields[i][2],i));
-      const [[label,x,unit]]=rows;
-      $('#output').innerHTML=`<h2>Results</h2><dl>${rows.map(([name,value,u],i)=>
-        `<div class="result${i?'':' lead'}"><dt>${name}</dt><dd>${show(value,u)}</dd>${suggestion(value,u)}</div>`).join('')}</dl>${realized(values,rows)}`;
-      const standard=x>0&&isResistance(unit)&&prefs.hints==='Show'?preferred.match(inOhms(x,unit),prefs.series,prefs.rule):null;
+      rowsOnPage.forEach((row,i)=>row.querySelector('.hint').innerHTML=suggestion(values[i],active.fields[i],i));
+      const [lead]=rows, [label,x,unit]=lead;
+      $('#output').innerHTML=`<h2>Results</h2><dl>${rows.map((row,i)=>
+        `<div class="result${i?'':' lead'}"><dt>${row[0]}</dt><dd>${show(row[1],row[2])}</dd>${suggestion(row[1],row)}</div>`).join('')}</dl>${realized(values,rows)}`;
+      const standard=x>0&&isResistor(lead)&&prefs.hints==='Show'?preferred.match(inOhms(x,unit),prefs.series,prefs.rule):null;
       dock(label,show(x,unit),standard&&`${prefs.series}<b>${ohms(standard.value)}</b>`);
       announce(label+' '+show(x,unit));
     }
@@ -321,7 +331,7 @@ function update(){
 
 // ---- Actions ----
 function summary({values,rows,match,entered}){
-  const inputs=active.fields.map(([name],i)=>[name,entered[i]]);
+  const inputs=active.fields.map(([name],i)=>[name,entered[i]]).filter(([,text])=>text);
   if(!match) return {inputs,results:rows.map(([name,value,unit])=>[name,show(value,unit)])};
   return {
     inputs:[...inputs,['Preferred series',prefs.series],['Selection',labels[prefs.rule]]],
@@ -390,12 +400,31 @@ async function runAction(button){
 }
 
 // ---- Page ----
+// Another set of known values is a tool of its own.
+function choice(){
+  if(!active.choice) return '';
+  return `<label class="setting choice"><span><b>${active.choice.name}</b></span><select id="choice">${
+    catalog.filter(tool=>tileOf(tool)===tileOf(active)).map(tool=>
+      `<option value="${tool.id}"${tool===active?' selected':''}>${tool.choice.label}</option>`).join('')}</select></label>`;
+}
+function choose(id){
+  // Results turn into inputs, so every choice describes the same circuit.
+  const known=Object.fromEntries(readDraft().map((entry,i)=>[active.fields[i][0],entry])), {scrollY}=window;
+  outcome?.rows.forEach(([name,x,unit])=>known[name]=units.scale(x,unit,+prefs.digits));
+  history.replaceState(history.state,'','#'+id);
+  route();
+  // Without a valid result only the shared inputs are known. The others keep their own values.
+  fieldRows().forEach((row,i)=>{ const entry=known[active.fields[i][0]]; if(entry) setRow(row,...entry); });
+  update();
+  window.scrollTo(0,scrollY);
+  $('#choice').focus({preventScroll:true});
+}
 const resultsInView=new IntersectionObserver(([entry])=>
   $('#dock').classList.toggle('show',!entry.isIntersecting),{rootMargin:'-56px 0px -120px 0px'});
 function toolPage(){
   const finderMode=active.id==='series';
   const example=calculate(active,active.fields.map(field=>field[1]));
-  const usesParts=finderMode||(prefs.hints==='Show'&&[...active.fields,...example].some(([,,unit])=>isResistance(unit)));
+  const usesParts=finderMode||(prefs.hints==='Show'&&[...active.fields,...example].some(isResistor));
   const shareLabel=touch.matches&&navigator.share?'Share results':'Copy results';
   $('#bar').innerHTML=`<a class="icon-button up" href="#" aria-label="All tools">${icon('back')}</a>
     <div class="heading"><nav class="crumb" aria-label="Breadcrumb"><a href="#">All tools</a>${icon('arrow')}<span>${active.group}</span></nav>
@@ -411,7 +440,7 @@ function toolPage(){
   $('#main').innerHTML=`<p class="note">${inlineMath(active.note)}</p>
     <div class="tool">
       <div class="column">
-        <section class="inputs" aria-label="Inputs"><div id="fields">${active.fields.map(fieldRow).join('')}</div>
+        <section class="inputs" aria-label="Inputs">${choice()}<div id="fields">${active.fields.map(fieldRow).join('')}</div>
           ${usesParts?`<div class="parts">${select('series','Standard parts')}${select('rule','Rounding')}</div>`:''}</section>
         <section id="output" class="results" aria-label="Results"></section>
       </div>
@@ -429,7 +458,8 @@ function toolPage(){
   renderStar();
   fillInputs(drafts[active.id]);
   connectInputs();
-  $('#star').onclick=()=>{ toggleFavourite(active.id); renderStar(); };
+  if(active.choice) $('#choice').onchange=event=>choose(event.target.value);
+  $('#star').onclick=()=>{ toggleFavourite(tileOf(active).id); renderStar(); };
   $('#actions').onclick=event=>{ const button=event.target.closest('[data-action]'); if(button) runAction(button); };
   $('#expand').onclick=()=>{
     $('#zoom-title').textContent=active.title;
@@ -455,7 +485,7 @@ function toolPage(){
   resultsInView.observe($('#output'));
 }
 function renderStar(){
-  const on=favourites.includes(active.id);
+  const on=favourites.includes(tileOf(active).id);
   $('#star').title=on?'Remove from favourites':'Add to favourites';
   $('#star').setAttribute('aria-pressed',on);
 }

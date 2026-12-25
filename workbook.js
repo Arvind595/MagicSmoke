@@ -6,6 +6,7 @@ const calculatorBook=(()=>{
   const preferredValues=node?require('./series'):preferred;
   const equations=node?require('./exports'):equationExports;
   const inputStart=5, resultStart=14;
+  const allowsZero=kind=>kind==='zero'||kind==='optional';
 
   // Lowercase tokens refer to input cells, @n to the nth result (zero-based).
   function compile(expr){
@@ -19,6 +20,18 @@ const calculatorBook=(()=>{
     const [x,y,z]=eq;
     const gain='20*LOG10(ABS(@1))';
     switch(id){
+      case 'r-series':case 'c-parallel':return ['a+b+c+d+e'];
+      case 'r-parallel':case 'c-series':return ['1/(1/a+1/b+IF(c>0,1/c,0)+IF(d>0,1/d,0)+IF(e>0,1/e,0))'];
+      case 'divider-out':return [x,'(a-d)/(b+c)',y,'(a-d)^2/(b+c)'];
+      case 'divider-3':return [x,y,'(a-e)/(b+c+d)','(a-e)^2/(b+c+d)'];
+      case 'lc':return [x,y,z,'SQRT(1000*a/b)'];
+      case 'rc':return [x,'(b-@0)/c',y,'100*(1-EXP(-e*1000/(c*d)))','@2*LN(100)'];
+      case 'trace':{
+        const drop=width=>'1000*a*d*(1+0.00393*(b+e-20))/(58*'+width+'*c)';
+        return [x,'@0/0.0254',y,'@2/0.0254',drop('@0'),drop('@2')];
+      }
+      case 'wire':return [x,'100*@0/a','a-@0','@0/b',y];
+      case 'battery':return [x,'@0/24','a*c/100','b/a'];
       case 'divider':return [x,'(a-b)/c'];
       case 'led':return [x,'(a-b)*c'];
       case 'inverting':case 'non-inverting':return [y,x,gain];
@@ -120,7 +133,7 @@ const calculatorBook=(()=>{
       const cell=sheet.getCell('B'+(inputStart+i));
       cell.fill=fill('DCEEFF');
       cell.font={bold:true,color:{argb:'FF135597'}};
-      if(kind!=='signed') cell.dataValidation={type:'decimal',operator:kind==='zero'?'greaterThanOrEqual':'greaterThan',
+      if(kind!=='signed') cell.dataValidation={type:'decimal',operator:allowsZero(kind)?'greaterThanOrEqual':'greaterThan',
         formulae:[0],showErrorMessage:true,error:'Check the allowed range for '+name+'.'};
     });
     row(13,['RESULT','CALCULATED','UNIT'],'28244F','FFFFFF',true);
@@ -133,10 +146,11 @@ const calculatorBook=(()=>{
         results.push(['Power loss','Insufficient input','W'],['Efficiency','Insufficient input','%']);
       }
       if(expr.length!==results.length) throw Error('Incomplete result list');
-      rows=results.map((r,i)=>[...r,compile(expr[i])]);
+      rows=results.map(([name,result,unit],i)=>[name,result,unit,compile(expr[i])]);
     }
     // Data validation can be bypassed by pasting. Guard result formulas too.
     const constraints={
+      'divider-out':'b+c>0','divider-3':'b+c+d>0',trace:'1+0.00393*(b+e-20)>0',wire:'2*e*c*b/d/1000<a',battery:'c<=100',
       divider:'a>b',led:'a>b','design-non':'a>1','sk-low':'d<2*c','sk-high':'d<2*c',
       comparator:'c<d','schmitt-inv':'a<b','schmitt-non':'a<b',log:'e>-273.15',antilog:'e>-273.15',
       window:'b<c',triangle:'d<c',bandwidth:'b>=1','design-astable':'b>50,b<100','design-pwm':'b<100',
@@ -145,10 +159,11 @@ const calculatorBook=(()=>{
       ldo:'a>b',source:'a>c/1000',lift:'b>a',thermal:'a>=b',sink:'(c-b)/a>d+e',
       tl431:'a>b','shunt-feed':'b>=a,a>c'
     };
-    const last=inputStart+values.length-1;
-    const checks=['COUNT(B5:B'+last+')='+values.length];
+    // Optional parts come last and may be cleared. An empty cell counts as zero.
+    const required=tool.fields.filter(([,,,kind])=>kind!=='optional').length;
+    const checks=['COUNT(B5:B'+(inputStart+required-1)+')='+required];
     tool.fields.forEach(([,,,kind],i)=>{
-      if(kind!=='signed') checks.push('B'+(inputStart+i)+(kind==='zero'?'>=0':'>0'));
+      if(kind!=='signed') checks.push('B'+(inputStart+i)+(allowsZero(kind)?'>=0':'>0'));
     });
     if(constraints[tool.id]) checks.push(compile(constraints[tool.id]));
     rows.forEach(([label,result,unit,expr],i)=>{

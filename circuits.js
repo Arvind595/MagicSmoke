@@ -3,8 +3,12 @@
 const circuits = (() => {
   const catalog = [];
   let group = 'Resistors';
-  function add(id, title, note, fields, formula, solve) {
-    catalog.push({group,id,title,note,fields,formula,solve});
+  // A field is [label, default, unit, kind]. Without a kind it must be positive. 'zero' also allows zero, 'signed'
+  // any number, 'whole' steps by one, and 'optional' may stay empty. A result is [label, value, unit, kind].
+  // The kind 'effective' marks a resistance that is not a component, so it gets no preferred value.
+  // Tools with a choice share the tile of the tool named in choice.of. The page offers them as alternatives.
+  function add(id, title, note, fields, formula, solve, choice) {
+    catalog.push({group,id,title,note,fields,formula,solve,choice});
   }
   function check(condition,message) {
     if (!condition) throw RangeError(message);
@@ -17,20 +21,124 @@ const circuits = (() => {
   const rc = (k,n) => k*n*1e-6;
   const gain = (a,x,ref=0) => [['Output voltage',x*a+ref,'V'],['Voltage gain',a,'V/V'],
     ['Gain magnitude',20*Math.log10(Math.abs(a)),'dB']];
+  // Every pair of known values is a calculator of its own. V, mA, kΩ and mW need no scale factors.
+  const law={V:['Voltage',5,'V'],I:['Current',5,'mA'],R:r('Resistance',1),P:['Power',25,'mW']};
+  for (const [known,formula,solve] of [
+    ['VR',[String.raw`I=\frac{V}{R}`, String.raw`P=\frac{V^2}{R}`],(v,a)=>[v/a,v*v/a]],
+    ['VI',[String.raw`R=\frac{V}{I}`, 'P=VI'],(v,i)=>[v/i,v*i]],
+    ['IR',['V=IR', 'P=I^2R'],(i,a)=>[i*a,i*i*a]],
+    ['PV',[String.raw`I=\frac{P}{V}`, String.raw`R=\frac{V^2}{P}`],(p,v)=>[p/v,v*v/p]],
+    ['PI',[String.raw`V=\frac{P}{I}`, String.raw`R=\frac{P}{I^2}`],(p,i)=>[p/i,p/i/i]],
+    ['PR',[String.raw`V=\sqrt{PR}`, String.raw`I=\sqrt{\frac{P}{R}}`],(p,a)=>[Math.sqrt(p*a),Math.sqrt(p/a)]]
+  ]) {
+    const [first,second]=known, found=[...'VIRP'].filter(q=>!known.includes(q));
+    add(known==='VR'?'ohm':'ohm-'+known.toLowerCase(),'Ohm’s law and power',
+      'Any two of voltage, current, resistance and power give the other two. Use RMS values for AC in a resistive load.',
+      [law[first],law[second]],formula,
+      (x,y)=>solve(x,y).map((value,i)=>[law[found[i]][0],value,law[found[i]][2]]),
+      {of:'ohm',name:'Known values',label:law[first][0]+' and '+law[second][0].toLowerCase()});
+  }
   add('series','Standard resistor finder','Find a preferred resistor and compare the adjacent standard values.',
     [['Target resistance',4730,'Ω']], [String.raw`\mathrm{Error}=\frac{R_{\mathrm{std}}-R_{\mathrm{target}}}{R_{\mathrm{target}}}\times100\%`],
     x=>[['Target resistance',x,'Ω']]);
+  // Two to five parts. Series resistors and parallel capacitors add up, the others add as reciprocals.
+  function combine(id,title,note,[symbol,name,unit,first,second],adds) {
+    const [one,two,last]=['1','2','n'].map(i=>adds?symbol+'_'+i:String.raw`\frac{1}{${symbol}_${i}}`);
+    const total=one+'+'+two+String.raw`+\cdots+`+last;
+    add(id,title,note+' Leave unused positions empty.',
+      [1,2,3,4,5].map(i=>i>2?[symbol+i,0,unit,'optional']:[symbol+i,i===1?first:second,unit]),
+      [symbol+String.raw`_{\mathrm{total}}=`+(adds?total:String.raw`\frac{1}{${total}}`)],(...parts)=>{
+        const sum=parts.reduce((x,part)=>x+(adds?part:part&&1/part),0);
+        return [['Total '+name,adds?sum:1/sum,unit]];
+      });
+  }
+  const resistors=['R','resistance','kΩ',10,22];
+  combine('r-series','Resistors in series','The same current flows through every resistor.',resistors,true);
+  combine('r-parallel','Resistors in parallel','Every resistor sees the same voltage.',resistors,false);
+  // Weighting both rails keeps the output exactly on a rail when a zero-ohm link connects them.
+  const tap=(high,low,above,below)=>high*(below/(above+below))+low*(above/(above+below));
+  const upper=voltage('Upper rail',12),lower=voltage('Lower rail',0),link=(label,v)=>[label,v,'kΩ','zero'];
+  add('divider-out','Voltage divider output','Output of two resistors between any two rails without a load. Compare a load with the output resistance.',
+    [upper,link('Upper R1',10),link('Lower R2',4.7),lower],
+    [String.raw`V_{\mathrm{out}}=V_L+(V_H-V_L)\frac{R_2}{R_1+R_2}`, String.raw`R_{\mathrm{out}}=\frac{R_1R_2}{R_1+R_2}`],(h,a,b,l)=>{
+      check(a+b>0,'At least one resistor must be above zero.');
+      return [['Output voltage',tap(h,l,a,b),'V'],['Divider current',(h-l)/(a+b),'mA'],
+        ['Output resistance',a*b/(a+b),'kΩ','effective'],['Total power',(h-l)**2/(a+b),'mW']];
+    });
   add('divider','Voltage divider','Unloaded divider with R1 from supply to output and R2 to ground.',
     [['Supply',5,'V'],['Target output',3.3,'V'],r('Upper R1')],
     [String.raw`R_2=R_1\frac{V_{\mathrm{out}}}{V_{\mathrm{in}}-V_{\mathrm{out}}}`],(v,o,a)=>{
       check(o<v,'Output must be below the supply.');
       return [['Lower R2',a*o/(v-o),'kΩ'],['Divider current',(v-o)/a,'mA']];
     });
+  add('divider-3','Three-resistor divider','Two taps between any two rails, for example the limits of a window comparator.',
+    [upper,link('Upper R1',10),link('Middle R2',4.7),link('Lower R3',2.2),lower],
+    [String.raw`V_1=V_L+(V_H-V_L)\frac{R_2+R_3}{R_1+R_2+R_3}`, String.raw`V_2=V_L+(V_H-V_L)\frac{R_3}{R_1+R_2+R_3}`],(h,a,b,c,l)=>{
+      const total=a+b+c;
+      check(total>0,'At least one resistor must be above zero.');
+      return [['Upper tap',tap(h,l,a,b+c),'V'],['Lower tap',tap(h,l,a+b,c),'V'],
+        ['Divider current',(h-l)/total,'mA'],['Total power',(h-l)**2/total,'mW']];
+    });
   add('led','LED current limiter','Choose a value at or above the target to limit current. Allow for LED voltage variation.',
     [['Supply',5,'V'],['LED forward voltage',2,'V'],['LED current',10,'mA']],
     [String.raw`R=\frac{V_s-V_f}{I}`],(v,f,i)=>{
       check(v>f,'Supply must exceed forward voltage.');
       return [['Series resistor',1000*(v-f)/i,'Ω'],['Resistor power',(v-f)*i,'mW']];
+    });
+
+  group = 'Capacitors & inductors';
+  const capacitors=['C','capacitance','nF',100,220];
+  combine('c-series','Capacitors in series','The smallest capacitor sees the highest voltage.',capacitors,false);
+  combine('c-parallel','Capacitors in parallel','Every capacitor sees the same voltage.',capacitors,true);
+  add('xc','Capacitive reactance','Opposition of an ideal capacitor to a sine wave. It falls as the frequency rises.',
+    [freq,c('Capacitance',100)],[String.raw`X_C=\frac{1}{2\pi fC}`],(h,n)=>[['Reactance',1e9/(tau*h*n),'Ω','effective']]);
+  add('xl','Inductive reactance','Opposition of an ideal inductor to a sine wave. It rises with the frequency.',
+    [freq,['Inductance',10,'mH']],[String.raw`X_L=2\pi fL`],(h,l)=>[['Reactance',tau*h*l/1000,'Ω','effective']]);
+  add('lc','LC resonance','Series resonant circuit. The series resistance includes the winding and sets the quality factor.',
+    [['Inductance',10,'µH'],c('Capacitance',100),['Series resistance',1,'Ω','effective']],
+    [String.raw`f_0=\frac{1}{2\pi\sqrt{LC}}`, String.raw`Q=\frac{1}{R}\sqrt{\frac{L}{C}}`, String.raw`\mathrm{BW}=\frac{R}{2\pi L}`],(l,n,a)=>{
+      const z=Math.sqrt(1000*l/n);
+      return [['Resonant frequency',1e6/(tau*Math.sqrt(l*n/1000)),'Hz'],['Quality factor',z/a,''],
+        ['Bandwidth',1e6*a/(tau*l),'Hz'],['Characteristic impedance',z,'Ω','effective']];
+    });
+  add('rc','RC charge and discharge','Charging starts at 0 V and ends at the supply. To discharge, start at the charged voltage and end at 0 V.',
+    [voltage('Start voltage',0),voltage('Final voltage',5),r(),c('Capacitance',100),['Elapsed time',1,'ms','zero']],
+    [String.raw`V_C=V_{\mathrm{final}}+(V_{\mathrm{start}}-V_{\mathrm{final}})\,e^{-t/(RC)}`, String.raw`\tau=RC`],(s,f,a,n,t)=>{
+      const constant=1000*rc(a,n), left=Math.exp(-t/constant);
+      return [['Capacitor voltage',f+(s-f)*left,'V'],['Capacitor current',(f-s)*left/a,'mA'],
+        ['Time constant',constant,'ms'],['Settled',-100*Math.expm1(-t/constant),'%'],['Time to 99%',constant*Math.log(100),'ms']];
+    });
+
+  group = 'Wiring & batteries';
+  // IPC-2221 fits its charts with an area in mil². Copper has 58 MS/m at 20 °C and gains 0.393% resistance per °C.
+  add('trace','PCB trace width','IPC-2221 curve fit, valid up to 35 A, 10 mm width and 10 to 100 °C rise. Extrapolated beyond that.',
+    [['Current',1,'A'],['Temperature rise',10,'°C'],['Copper thickness',35,'µm'],['Trace length',50,'mm'],['Ambient',25,'°C','signed']],
+    [String.raw`W_{\mathrm{outer}}=\frac{1}{t}\left(\frac{I}{0.048\,\Delta T^{0.44}}\right)^{1/0.725}\;\text{in mil}`,
+      String.raw`W_{\mathrm{inner}}=\frac{1}{t}\left(\frac{I}{0.024\,\Delta T^{0.44}}\right)^{1/0.725}\;\text{in mil}`,
+      String.raw`V_{\mathrm{outer}}=\frac{\rho LI}{W_{\mathrm{outer}}\,t}\left(1+0.00393\,(T_a+\Delta T-20)\right)`],(i,d,t,l,a)=>{
+      const warm=1+0.00393*(a+d-20);
+      check(warm>0,'Ambient is too low for the copper model.');
+      const width=k=>(i/(k*d**0.44))**(1/0.725)*0.0254**2/(t/1000);
+      const drop=w=>1000*i*warm*l/(58000*w*t/1000);
+      const outer=width(0.048), inner=width(0.024);
+      return [['Outer layer width',outer,'mm'],['Outer layer width',outer/0.0254,'mil'],
+        ['Inner layer width',inner,'mm'],['Inner layer width',inner/0.0254,'mil'],
+        ['Outer layer drop',drop(outer),'mV'],['Inner layer drop',drop(inner),'mV']];
+    });
+  add('wire','Wire voltage drop','Direct current out and back through two conductors. Copper has 17.24 nΩ·m at 20 °C, aluminium about 28.',
+    [['Supply voltage',12,'V'],['Load current',5,'A'],['One-way length',5,'m'],['Conductor size',1.5,'mm²'],['Resistivity',17.24,'nΩ·m']],
+    [String.raw`V_{\mathrm{drop}}=\frac{2\rho LI}{A}`, String.raw`P=V_{\mathrm{drop}}I`],(v,i,l,a,p)=>{
+      const ohms=2*p*l/a/1000, drop=i*ohms;
+      check(drop<v,'The wire would drop the whole supply. Use a thicker or shorter one.');
+      return [['Voltage drop',drop,'V'],['Relative drop',100*drop/v,'%'],['Voltage at the load',v-drop,'V'],
+        ['Wire resistance',ohms,'Ω','effective'],['Power loss',i*drop,'W']];
+    });
+  add('battery','Battery life','Runtime at a steady average current. The usable share covers cut-off voltage, ageing and cold.',
+    [['Battery capacity',2000,'mAh'],['Average current',50,'mA'],['Usable share',80,'%']],
+    [String.raw`t=\frac{Q\,\eta}{I}`],(q,i,u)=>{
+      check(u<=100,'The usable share cannot exceed 100%.');
+      const hours=q*u/100/i;
+      return [['Runtime',hours,'h'],['Runtime',hours/24,'days'],['Usable charge',q*u/100,'mAh'],['Discharge rate',i/q,'C']];
     });
 
   group = 'Op-amps';
@@ -349,14 +457,19 @@ const circuits = (() => {
       const x=inputs[field];
       try {
         check(Number.isFinite(x),'Enter a number for '+label+'.');
-        if(kind!=='signed') check(kind==='zero'?x>=0:x>0,label+(kind==='zero'?' cannot be negative.':' must be positive.'));
+        const zero=kind==='zero'||kind==='optional';
+        if(kind!=='signed') check(zero?x>=0:x>0,label+(zero?' cannot be negative.':' must be positive.'));
       } catch(error) { throw Object.assign(error,{field}); }
     });
     const rows=tool.solve(...inputs);
     check(rows.every(([,value])=>typeof value==='string'||Number.isFinite(value)),'Result outside numeric range.');
     return rows;
   }
+  const atVoltage=(v,a)=>[['Current',v/a,'mA'],['Power',v*v/a,'mW']];
   const realized={
+    'ohm-vi':([v],[a])=>atVoltage(v,a),
+    'ohm-pv':([,v],[a])=>atVoltage(v,a),
+    'ohm-pi':([,i],[a])=>[['Voltage',i*a,'V'],['Power',i*i*a,'mW']],
     divider:([v,,a],[b])=>[['Output',v*b/(a+b),'V']],
     led:([v,f],[a])=>[['Current',1000*(v-f)/a,'mA'],['Power',1000*(v-f)**2/a,'mW']],
     'design-inv':([,g],[f])=>[['Gain',-f/g,'V/V']],

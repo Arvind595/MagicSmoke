@@ -5,6 +5,9 @@ const $=selector=>document.querySelector(selector);
 const {catalog,calculate}=circuits;
 const groups=[...new Set(catalog.map(t=>t.group))];
 const getTool=id=>catalog.find(t=>t.id===id);
+// Tools that are alternatives of each other, such as the known pairs of Ohm's law, share one tile.
+const tileOf=tool=>tool?.choice?getTool(tool.choice.of):tool;
+const tiles=catalog.filter(t=>tileOf(t)===t);
 const wide=matchMedia('(min-width: 1024px)');   // same width as the sidebar layout in style.css
 const touch=matchMedia('(pointer: coarse)');
 
@@ -21,6 +24,8 @@ const paths={
   sun:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
   settings:'M4 7h9m4 0h3M4 17h3m4 0h9M17 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
   Resistors:'M1 12h3l2-5 4 10 4-10 4 10 2-5h3',
+  'Capacitors & inductors':'M2 7h7m0-5v10m5-10v10m0-5h8M2 18h3a2.35 2.6 0 0 1 4.7 0 2.35 2.6 0 0 1 4.7 0 2.35 2.6 0 0 1 4.7 0H22',
+  'Wiring & batteries':'M3 7h15v10H3ZM18 10.5h3v3h-3M7 10.5v3m3.5-3v3m3.5-3v3',
   'Op-amps':'M6 4v16l14-8Zm-4 5h4m-4 6h4m14-3h3',
   NE555:'M2 17h4V7h6v10h6V7h4',
   '3-pin regulators':'M5 4h14v11H5ZM8 15v6m4-6v6m4-6v6M10 8h4',
@@ -46,7 +51,7 @@ const storage={
 };
 const defaults={home:'all',digits:'4',series:'E24',rule:'nearest',hints:'Show'};
 const options={
-  home:['all',...catalog.map(t=>t.id)], digits:['3','4','5','6'],
+  home:['all',...tiles.map(t=>t.id)], digits:['3','4','5','6'],
   series:preferred.names, rule:['nearest','up','down'], hints:['Show','Hide']
 };
 const labels={all:'All tools',nearest:'Nearest',up:'Round up',down:'Round down'};
@@ -65,6 +70,8 @@ function setPref(key,value){
 const toolIds=list=>Array.isArray(list)?list.filter(getTool):[];
 let favourites=toolIds(storage.read('favourites'));
 let recent=toolIds(storage.read('recent'));
+// A tile opens the alternative that was used last.
+const address=tile=>'#'+(recent.find(id=>tileOf(getTool(id))===tile)||tile.id);
 const drafts=storage.read('inputs')||{};
 let draftTimer;
 function writeDrafts(){ clearTimeout(draftTimer); draftTimer=null; storage.write('inputs',drafts); }
@@ -117,13 +124,17 @@ function select(key,title,detail=''){
 // ---- Search ----
 let query='';
 const aliases={
-  series:'e series preferred colour color code',divider:'potential divider',led:'ballast series resistor',
+  ohm:'ohms volt ampere watt',series:'e series preferred colour color code',led:'ballast series resistor',
+  'r-series':'total equivalent','r-parallel':'total equivalent','c-series':'total equivalent','c-parallel':'total equivalent',
+  divider:'potential divider','divider-out':'potential divider','divider-3':'potential divider voltage',
+  xc:'impedance',xl:'impedance coil choke',lc:'rlc tank coil frequency',rc:'time constant tau delay',
+  trace:'track copper current capacity',wire:'cable awg gauge cross section',battery:'mah accumulator',
   tia:'photodiode',wien:'sine','phase-shift':'sine',buffer:'unity gain',bandwidth:'gbw',
   '78xx':'7805 7809 7812 7815 7824','79xx':'7905 7912 7915','fixed-ldo':'ams1117 lm1117',
   astable:'blinker flasher clock',mono:'one shot delay timer'
 };
 const words=text=>text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-const index=catalog.map(tool=>{
+const index=tiles.map(tool=>{
   const all=[tool.title,tool.group,tool.id,tool.note,aliases[tool.id]||''].join(' ');
   // Match op-amp, op amp and opamp alike.
   return {tool,title:words(tool.title),all:words(all)+' '+words(all.replace(/-/g,''))};
@@ -145,8 +156,8 @@ function setQuery(text){
 // ---- Sidebar ----
 let expanded;
 function renderNav(){
-  const hits=query?find(query):catalog;
-  const link=t=>`<a href="#${t.id}"${t===active?' aria-current="page"':''}>${t.title}</a>`;
+  const hits=query?find(query):tiles;
+  const link=t=>`<a href="${address(t)}"${t===tileOf(active)?' aria-current="page"':''}>${t.title}</a>`;
   const branch=(name,key,tools)=>{
     if(!tools.length) return '';
     const open=Boolean(query||expanded===name);
@@ -181,20 +192,20 @@ function thumbnail(tool){
 const plain=text=>text.replace(/\$([^$]+)\$/g,(_,tex)=>tex.replace('\\approx','≈'));
 function shelf(title,tools){
   return tools.length?`<section class="shelf"><h2>${title} <small>${tools.length}</small></h2><div class="tiles">${tools.map(t=>
-    `<a class="tile" href="#${t.id}">${thumbnail(t)}<b>${t.title}</b><small>${plain(t.note)}</small></a>`).join('')}</div></section>`:'';
+    `<a class="tile" href="${address(t)}">${thumbnail(t)}<b>${t.title}</b><small>${plain(t.note)}</small></a>`).join('')}</div></section>`:'';
 }
 function renderLauncher(){
-  const inGroup=group=>catalog.filter(t=>t.group===group);
+  const inGroup=group=>tiles.filter(t=>t.group===group);
   $('#launcher').innerHTML=query?shelf('Results',find(query))||'<p class="empty">No matching tools. Try a part number or circuit name.</p>':
     filter!=='All'?shelf(filter,inGroup(filter)):
     shelf('Favourites',favourites.map(getTool))+
-    shelf('Recent',recent.filter(id=>!favourites.includes(id)).slice(0,6).map(getTool))+
+    shelf('Recent',recent.map(id=>tileOf(getTool(id))).filter(t=>!favourites.includes(t.id)).slice(0,6))+
     groups.map(group=>shelf(group,inGroup(group))).join('');
   document.querySelectorAll('.chips button').forEach(chip=>chip.setAttribute('aria-pressed',!query&&chip.dataset.filter===filter));
 }
 function launcher(){
   $('#bar').innerHTML=`<h1 tabindex="-1">Calculators</h1>${$('.brand svg').outerHTML}
-    <label class="search">${icon('search')}<input id="find" type="search" enterkeyhint="search" placeholder="Search ${catalog.length} tools" aria-label="Search tools" autocomplete="off" spellcheck="false"></label>
+    <label class="search">${icon('search')}<input id="find" type="search" enterkeyhint="search" placeholder="Search ${tiles.length} tools" aria-label="Search tools" autocomplete="off" spellcheck="false"></label>
     <button class="icon-button" data-install-app aria-label="Install app">${icon('download')}</button>
     <a class="icon-button" href="#settings" aria-label="Settings">${icon('settings')}</a>`;
   $('#main').innerHTML=`<div class="chips" role="group" aria-label="Category">${['All',...groups].map(name=>
@@ -280,7 +291,7 @@ function route(){
   $('#query').value=query;
   if(active){
     expanded=active.group;
-    recent=[active.id,...recent.filter(x=>x!==active.id)].slice(0,12);
+    recent=[active.id,...recent.filter(x=>tileOf(getTool(x))!==tileOf(active))].slice(0,12);
     storage.write('recent',recent);
   }
   if(page==='settings') $('#settings-link').setAttribute('aria-current','page');
@@ -323,7 +334,7 @@ document.addEventListener('keydown',event=>{
   if(key==='Escape'&&query){ target.blur(); $('#query').value=''; setQuery(''); }
   if(target.matches('input[type=search]')&&key==='Enter'&&query){
     const [first]=find(query);
-    if(first) location.hash=first.id;
+    if(first) location.hash=address(first);
   }
   if(key==='ArrowDown'||key==='ArrowUp'){
     const list=target===$('#query')||target.closest('#catalog')?[...document.querySelectorAll('#catalog a,#catalog button')]:null;
@@ -338,5 +349,5 @@ $('#close-zoom').onclick=()=>$('#zoom').close();
 $('#zoom').onclose=()=>$('#detail').replaceChildren();
 
 renderThemeButton();
-if(!location.hash&&prefs.home!=='all') history.replaceState(null,'','#'+prefs.home);
+if(!location.hash&&prefs.home!=='all') history.replaceState(null,'',address(getTool(prefs.home)));
 route();

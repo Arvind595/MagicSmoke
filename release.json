@@ -1,8 +1,8 @@
 {
-  "version": 4,
+  "version": 5,
   "highlights": [
-    "A new overview shows every calculator by its schematic, with favourites, recent tools and search.",
-    "Results stay in view while you type, and every input has its own unit.",
-    "The app installs as a WebAPK, starts faster and updates itself."
+    "14 everyday calculators: Ohm’s law, series and parallel parts, dividers, reactance, resonance, RC timing, PCB traces, wires and batteries.",
+    "Ohm’s law works from any two known values.",
+    "Wire sizes accept mm² or AWG, and copper thickness µm, mil or oz."
   ]
 }

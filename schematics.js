@@ -46,6 +46,10 @@ function schematic(tool,values,rows,{fmt,standard,series,format=(x,u)=>typeof x=
     D:'M-27 0h16m0-14v28L11 0Z M11-14v28m0-14h16',
     LED:'M-27 0h16m0-14v28L11 0Z M11-14v28m0-14h16 M-10-23l12-12h-7m7 0v7m2 5 12-12h-7m7 0v7',
     I:'M-27 0h7a20 20 0 1 0 40 0a20 20 0 1 0-40 0m40 0h7M-11 0h22l-7-6m7 6-7 6',
+    L:'M-27 0h3a6 6 0 0 1 12 0a6 6 0 0 1 12 0a6 6 0 0 1 12 0a6 6 0 0 1 12 0h3',
+    // Sources stand upright, so their signs and sine wave are drawn a quarter turn back.
+    DC:'M-27 0h5a22 22 0 1 0 44 0a22 22 0 1 0-44 0m44 0h5M-15 0h10m-5-5v10M10-5v10',
+    AC:'M-27 0h5a22 22 0 1 0 44 0a22 22 0 1 0-44 0m44 0h5M0 12Q-12 6 0 0T0-12',
     switch:'M-27 0h9l31-20M18 0h9',
   };
   function part(x,y,type,angle){
@@ -61,13 +65,54 @@ function schematic(tool,values,rows,{fmt,standard,series,format=(x,u)=>typeof x=
     const m=(a+b)/2;
     wire(x,a,'V'+(m-27)+'M'+x+' '+(m+27)+'V'+b);
     part(x,m,type,90);
-    pair(x+side*(type==='LED'?46:28),m+(v?-5:6),name,v,side===1?'start':'end');
+    pair(x+side*({LED:46,DC:36,AC:36}[type]||28),m+(v?-5:6),name,v,side===1?'start':'end');
   }
   // Op-amp input pins at y ± 30, output at (x + 110, y).
   function amp(x,y,positiveTop=false){
     ink+=`<path class="device" d="M${x} ${y-60}v120l110-60Z"/>`;
     label(x+17,y-24,positiveTop?'+':'−');
     label(x+17,y+36,positiveTop?'−':'+');
+  }
+  // Source on the left and one part on the right. The space between them is free for a result.
+  function loop(source,name,v,type,part,value){
+    height=280;
+    wire(170,70,'H470M170 250H470');
+    vert(170,70,250,name,v,source,-1);vert(470,70,250,part,value,type);
+  }
+  // Fitted parts between terminals A and B. Empty positions are left out and keep the other names unchanged.
+  function network(type,parallel){
+    const fitted=values.flatMap((x,i)=>x>0?[i]:[]), last=fitted.length-1;
+    if(!parallel){
+      const step=520/fitted.length;
+      height=196;
+      pin(40,94,'A','','middle',true);pin(560,94,'B','','middle',true);
+      fitted.forEach((i,n)=>h(40+n*step,40+(n+1)*step,94,type+(i+1),input(i),type));
+      pair(300,150,'Total',result());
+      return;
+    }
+    width=Math.max(640,240+148*last);height=302;
+    const step=(width-240)/last, end=100+last*step;
+    wire(40,60,'H'+end+'M40 220H'+end);
+    pin(40,60,'A');pin(40,220,'B','','middle',true);
+    fitted.forEach((i,n)=>{
+      const x=100+n*step;
+      vert(x,60,220,type+(i+1),input(i),type);
+      if(n<last){dot(x,60);dot(x,220);}
+    });
+    pair(width/2,260,'Total',result());
+  }
+  // Resistors between two rails with an output at every inner node.
+  function ladder(taps){
+    const step=taps.length>1?98:119, low=values.length-1, bottom=62+step*(taps.length+1);
+    pin(245,62,'Upper rail',input(0),'end');
+    for(let n=0;n<=taps.length;n++) vert(245,62+n*step,62+(n+1)*step,'R'+(n+1),input(n+1),'R',-1);
+    taps.forEach((name,n)=>{
+      const y=62+(n+1)*step;
+      wire(245,y,'H485');dot(245,y);pin(485,y,name,result(n));
+    });
+    height=bottom+60;
+    if(values[low]) pin(245,bottom,'Lower rail',input(low),'end',true);
+    else {ground(245,bottom);label(275,bottom+25,input(low),'start',true);}
   }
   function resistors(){
     if(id==='series'){
@@ -76,6 +121,20 @@ function schematic(tool,values,rows,{fmt,standard,series,format=(x,u)=>typeof x=
       pin(120,94,'A');pin(520,94,'B');
       return;
     }
+    if(tool.choice?.of==='ohm'){
+      // Whichever pair is known, the drawing shows all four quantities.
+      const quantity=name=>{
+        const i=tool.fields.findIndex(field=>field[0]===name);
+        return i<0?result(rows.findIndex(row=>row[0]===name)):input(i);
+      };
+      loop('DC','V',quantity('Voltage'),'R','R',quantity('Resistance'));
+      wire(325,63,'l10 7-10 7');pair(320,23,'I',quantity('Current'));
+      pair(442,155,'P',quantity('Power'),'end');
+      return;
+    }
+    if(id==='r-series'||id==='r-parallel') return network('R',id==='r-parallel');
+    if(id==='divider-out') return ladder(['Vout']);
+    if(id==='divider-3') return ladder(['Upper tap','Lower tap']);
     height=354;
     pin(245,62,'Supply',input(0),'end');
     if(id==='divider'){
@@ -88,6 +147,66 @@ function schematic(tool,values,rows,{fmt,standard,series,format=(x,u)=>typeof x=
       label(195,184,'↓ '+input(2),'end',true);
     }
     ground(245,300);
+  }
+
+  function reactive(){
+    if(id==='c-series'||id==='c-parallel') return network('C',id==='c-parallel');
+    if(id==='xc'||id==='xl'){
+      const part=id==='xc'?'C':'L';
+      loop('AC','f',input(0),part,part,input(1));
+      pair(320,155,'X'+part,result());
+    }else if(id==='lc'){
+      height=290;
+      vert(170,95,260,'C',input(1),'C',-1);
+      h(170,470,95,'L',input(0),'L');
+      vert(470,95,260,'R',input(2));
+      wire(170,260,'H470');
+      pair(320,172,'f₀',result());
+    }else{
+      height=290;
+      pin(40,100,'Final',input(1),'start');wire(40,100,'H183M237 100H303');
+      part(210,100,'switch',0);pair(210,41,'t',input(4));
+      h(290,410,100,'R',input(2));
+      wire(410,100,'H565');dot(420,100);pin(565,100,'VC',result(),'end');
+      vert(420,100,245,'C',input(3),'C');ground(420,245);
+      pair(392,168,'Start',input(0),'end');
+      caption='The switch has been closed for the time t.';
+    }
+  }
+  // A cut through copper is hatched.
+  function copper(x,y,w,t){
+    let d='M'+x+' '+y+'h'+w+'v'+t+'h'+(-w)+'Z';
+    for(let i=t;i<w;i+=16) d+='M'+(x+i)+' '+y+'l'+(-t)+' '+t;
+    ink+='<path class="symbol" d="'+d+'"/>';
+  }
+  function wiring(){
+    if(id==='trace'){
+      // The inner trace is 2.6 times as wide, like the calculated one.
+      height=292;
+      ink+='<rect class="device" x="60" y="126" width="520" height="146" rx="5"/>';
+      copper(255,102,130,24);copper(151,176,338,24);
+      pair(320,56,'Outer',result());pair(320,227,'Inner',result(2));
+      pair(238,88,'I',input(0),'end');pair(402,88,'Copper',input(2),'start');
+      caption='Cross-section of the board, not to scale.';
+    }else if(id==='wire'){
+      height=316;
+      vert(150,95,245,'Supply',input(0),'DC',-1);
+      h(150,470,95,'Length',input(2));h(150,470,245,'Size',input(3),'R',1);
+      box(410,138,120,64,'Load');wire(470,95,'V138M470 202V245');
+      wire(425,88,'l10 7-10 7');pair(430,47,'I',input(1));
+      pair(290,163,'Drop',result());pair(542,163,'Vload',result(2),'start');
+    }else{
+      height=262;
+      // One bar in the battery stands for 20% of the capacity.
+      const x=70,y=82,bars=Math.round(values[2]/20);
+      ink+=`<path class="device" d="M${x} ${y}h170v34h14v32h-14v34h-170Z"/>`;
+      for(let i=0;i<bars;i++) ink+=`<path class="symbol" d="M${x+22+i*32} ${y+20}v60"/>`;
+      pair(x+85,34,'Capacity',input(0));pair(x+85,y+127,'Usable',input(2));
+      wire(x+184,132,'H400M'+x+' 132H40V212');ground(40,212);
+      wire(365,125,'l10 7-10 7');pair(337,84,'I',input(1));
+      box(400,98,110,68,'Load');wire(455,166,'V212');ground(455,212);
+      pair(524,125,'Runtime',result(),'start');
+    }
   }
 
   function amplifier(){
@@ -477,10 +596,12 @@ function schematic(tool,values,rows,{fmt,standard,series,format=(x,u)=>typeof x=
   }
 
   if(tool.group==='Resistors') resistors();
+  else if(tool.group==='Capacitors & inductors') reactive();
+  else if(tool.group==='Wiring & batteries') wiring();
   else if(tool.group==='Op-amps') amplifier();
   else if(tool.group==='NE555') timer();
   else regulator();
-  const extra=tool.fields.flatMap(([name],i)=>used.has(i)?[]:[[name,entered(i),i]]);
+  const extra=tool.fields.flatMap(([name,,,kind],i)=>used.has(i)||(kind==='optional'&&!values[i])?[]:[[name,entered(i),i]]);
   const svg=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${tool.title} schematic" xmlns="http://www.w3.org/2000/svg">
     <title>${tool.title}</title><desc>${tool.note}</desc>${ink}</svg>`;
   return {svg,caption,extra};

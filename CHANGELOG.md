@@ -1,5 +1,13 @@
 # MagicSmoke changelog
 
+## v0.5
+
+- Added 14 everyday calculators in two new categories and among the resistors: Ohm’s law and power, series and parallel resistors and capacitors, voltage divider output, a three-resistor divider, capacitive and inductive reactance, LC resonance, RC charge and discharge, PCB trace width to IPC-2221, wire voltage drop and battery life.
+- Ohm’s law starts from any two known values. Switching to another pair keeps the circuit.
+- Added inductance, length, copper weight, wire gauge and battery capacity units. A unit can be typed behind the number, for example `2 oz` or `18 AWG`.
+- The divider with a custom lower rail from v0.1 is back. Its unused module is gone.
+- The tests now recalculate every Excel formula and compare it with the calculator.
+
 ## v0.4
 
 - Added an overview that shows all 64 calculators by their schematic, with categories, search, favourites and recent tools.

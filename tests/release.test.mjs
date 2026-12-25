@@ -61,6 +61,18 @@ test('install screenshots follow the size rules of the install dialog', async ()
   assert.deepEqual([ratios.narrow.size, ratios.wide.size], [1, 1]);
 });
 
+test('README, page and manifest state the number of calculators', async () => {
+  // Alternatives such as the known pairs of Ohm's law count as one.
+  const tiles = catalog.filter(tool => !tool.choice || tool.choice.of === tool.id);
+  const readme = await text('README.md');
+  for (const source of [readme, await text('index.html'), manifest.description]) {
+    assert.equal(Number(/(\d+) electronics calculators/.exec(source)?.[1]), tiles.length);
+  }
+  const table = Array.from(readme.matchAll(/^\| ([^|]+) \| (\d+) \|/gm), ([, name, count]) => [name.replace('Three-pin', '3-pin'), Number(count)]);
+  const groups = [...new Set(tiles.map(tool => tool.group))];
+  assert.deepEqual(table, groups.map(group => [group, tiles.filter(tool => tool.group === group).length]));
+});
+
 test('app shortcuts open existing calculators and have icons', async () => {
   for (const { url, icons } of manifest.shortcuts) {
     assert.ok(catalog.some(tool => `./index.html#${tool.id}` === url), url);

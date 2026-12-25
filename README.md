@@ -1,13 +1,15 @@
-# MagicSmoke v0.4
+# MagicSmoke v0.5
 
-64 electronics calculators with live schematics in one installable web app. It is plain HTML, CSS and JavaScript with no build step, account or server code. Chrome on Android installs it as a WebAPK, and Chrome or Edge on a computer install the same app. After the first visit everything works offline.
+78 electronics calculators with live schematics in one installable web app. It is plain HTML, CSS and JavaScript with no build step, account or server code. Chrome on Android installs it as a WebAPK, and Chrome or Edge on a computer install the same app. After the first visit everything works offline.
 
 Serve this directory over HTTPS or localhost, because installation and offline use are not available for local files. For example, run `python3 -m http.server 8080` and visit http://localhost:8080/.
 
 ## Using the tools
 
 - The overview shows every calculator by its schematic. Filter by category, search by name, circuit or part number, and star tools to keep them on top. Recent tools follow the favourites. Link directly to a calculator using the address bar, for example `index.html#design-astable`.
-- Each input has its own unit. Pick one beside the value, or type a component marking such as `4k7`, `100n` or `2.2 µF` on a keyboard. Entering a field selects its value, so typing replaces it. Tap a value on the schematic to edit it.
+- Each input has its own unit. Pick one beside the value, or type a component marking such as `4k7`, `100n` or `2.2 µF` on a keyboard. Wire sizes accept mm² or AWG up to `4/0`, and copper thickness µm, mil or oz. Entering a field selects its value, so typing replaces it. Tap a value on the schematic to edit it.
+- Ohm’s law starts from any two of voltage, current, resistance and power. Choose the pair under **Known values**. Switching to another pair keeps the circuit.
+- Series and parallel calculators take two to five parts. Leave unused positions empty.
 - Results update while you type. On phones the main result stays docked at the bottom, above the on-screen keyboard, until the results are in view.
 - **Standard parts** and **Rounding** set the preferred resistor series for all tools. Select **Use** to accept a suggested input. Design estimates with standard output parts leave input values unchanged.
 - Preferred values cover E3, E6, E12, E24, E48, E96 and E192. Errors are signed relative to the target. Nearest uses absolute distance and resolves ties downward. Exact values stay unchanged in every mode.
@@ -31,7 +33,7 @@ Serve this directory over HTTPS or localhost, because installation and offline u
 
 ## Live schematics
 
-All 64 calculators include a vector schematic. It updates on every valid edit, unit change, reset and accepted suggestion. While an input is invalid the drawing keeps its place without values. The input being edited is underlined in the drawing. Use the corner button for a larger view and scroll sideways inside it on small screens. Close it with the close button, Escape or the Android back gesture.
+All 78 calculators include a vector schematic. It updates on every valid edit, unit change, reset and accepted suggestion. While an input is invalid the drawing keeps its place without values. The input being edited is underlined in the drawing. Use the corner button for a larger view and scroll sideways inside it on small screens. Close it with the close button, Escape or the Android back gesture.
 
 - Colored labels show live values. Additional model parameters appear below the schematic on wide screens and in the larger view. Calculated parts use the ideal design values shown in Results. The standard resistor finder shows the selected preferred value.
 - Dots indicate connected branches. Crossings without dots are separate nets. Equal resistor symbols such as R₀ indicate matching requirements when the calculator does not prescribe an absolute value.
@@ -41,12 +43,16 @@ All 64 calculators include a vector schematic. It updates on every valid edit, u
 
 | Category | Tools | Coverage |
 | --- | ---: | --- |
-| Resistors | 3 | Standard values, divider, LED series resistor |
+| Resistors | 8 | Ohm’s law and power, standard values, series and parallel, divider design and output, three-resistor divider, LED series resistor |
+| Capacitors & inductors | 6 | Series and parallel, capacitive and inductive reactance, LC resonance, RC charge and discharge |
+| Wiring & batteries | 3 | PCB trace width, wire voltage drop, battery life |
 | Op-amps | 33 | Gain and resistor design, buffer, summers, differential and instrumentation circuits, converters, integration and differentiation, active filters, comparators, Schmitt triggers, precision rectification, oscillators, log and antilog, peak hold, bandwidth and slew rate |
 | NE555 | 14 | Astable, monostable and bistable circuits, PWM, resistor and capacitor design, VCO, missing pulse detector, linear ramp, symmetric oscillator and division |
 | Three-pin regulators | 14 | LM317, LM337, LM350, LM338, 78xx, 79xx, fixed and adjustable LDOs, current source, ground lift, TL431, shunt feed and thermal sizing |
 
 These tools cover common configurations. Device-specific variants and arbitrary circuit simulation are outside this implementation.
+
+Trace widths use the curve fit of the IPC-2221 charts, I = k · ΔT^0.44 · A^0.725 with A in mil² and k = 0.048 for outer or 0.024 for inner layers. The charts end at 35 A, 0.4 in width, 100 °C rise and 3 oz copper. Results beyond that are extrapolated. Copper is taken as 58 MS/m at 20 °C, and the trace tool adds 0.393% resistance per °C. Wire gauges follow ASTM B258.
 
 ## Installing
 
@@ -56,7 +62,8 @@ The first visit stores the app and its math fonts for offline use, about 0.6 MB.
 
 ## Development
 
-- circuits.js contains field definitions, equations, validation and rounded-part estimates. series.js implements preferred-value matching and units.js the unit families and component markings.
+- circuits.js contains field definitions, equations, validation and rounded-part estimates. series.js implements preferred-value matching and units.js the unit families, wire gauges and component markings.
+- Alternatives such as the known pairs of Ohm’s law are separate tools with a `choice`. They have their own address, inputs and exports, and share the tile of the tool named in `choice.of`.
 - schematics.js draws each topology using the validated inputs and result rows. The overview uses the same drawings without labels.
 - app.js handles navigation, the overview, search and settings. tool.js is the calculator page. theme.js runs before the first paint.
 - install.js covers installation and updates. sw.js serves the files listed in offline-files.js.
@@ -86,7 +93,7 @@ The templates in exports.js follow the field order in circuits.js. Keep them ali
 
 Select **Excel** on any valid calculator. The .xlsx file contains current inputs in blue cells starting at B5, converted to the default units of the calculator. Results start at B14 and reference those cells. Use the indicated units, including percentages as numbers from 0 to 100. Excel should use automatic calculation. The resistor finder uses ohms and preserves the series and rounding rule chosen at export. Its hidden Preferred sheet contains the lookup values. No macros, network connection or add-ins are needed.
 
-ExcelJS 4.4.0 is bundled locally under vendor/exceljs with its MIT license. workbook.js maps the calculator outputs to Excel formulas. Run the tests and compare recalculated Excel results after changing the calculation definitions.
+ExcelJS 4.4.0 is bundled locally under vendor/exceljs with its MIT license. workbook.js maps the calculator outputs to Excel formulas. The tests recalculate every formula with changed inputs and compare the results with the calculators. The resistor finder uses lookup functions, so check that workbook in Excel after a change.
 
 ## PDF reports
 
